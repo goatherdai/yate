@@ -67,7 +67,7 @@ func (x DeltaEntry_Op) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DeltaEntry_Op.Descriptor instead.
 func (DeltaEntry_Op) EnumDescriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{43, 0}
+	return file_proto_yate_proto_rawDescGZIP(), []int{45, 0}
 }
 
 // Auth accompanies every session-scoped RPC. The server binds token to
@@ -936,6 +936,102 @@ func (*DestroyResponse) Descriptor() ([]byte, []int) {
 	return file_proto_yate_proto_rawDescGZIP(), []int{13}
 }
 
+type RotateRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Auth          *Auth                  `protobuf:"bytes,1,opt,name=auth,proto3" json:"auth,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RotateRequest) Reset() {
+	*x = RotateRequest{}
+	mi := &file_proto_yate_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RotateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RotateRequest) ProtoMessage() {}
+
+func (x *RotateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_yate_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RotateRequest.ProtoReflect.Descriptor instead.
+func (*RotateRequest) Descriptor() ([]byte, []int) {
+	return file_proto_yate_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RotateRequest) GetAuth() *Auth {
+	if x != nil {
+		return x.Auth
+	}
+	return nil
+}
+
+type RotateResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	CapabilityToken string                 `protobuf:"bytes,1,opt,name=capability_token,json=capabilityToken,proto3" json:"capability_token,omitempty"`
+	ExpiresAtUnix   int64                  `protobuf:"varint,2,opt,name=expires_at_unix,json=expiresAtUnix,proto3" json:"expires_at_unix,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RotateResponse) Reset() {
+	*x = RotateResponse{}
+	mi := &file_proto_yate_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RotateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RotateResponse) ProtoMessage() {}
+
+func (x *RotateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_yate_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RotateResponse.ProtoReflect.Descriptor instead.
+func (*RotateResponse) Descriptor() ([]byte, []int) {
+	return file_proto_yate_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *RotateResponse) GetCapabilityToken() string {
+	if x != nil {
+		return x.CapabilityToken
+	}
+	return ""
+}
+
+func (x *RotateResponse) GetExpiresAtUnix() int64 {
+	if x != nil {
+		return x.ExpiresAtUnix
+	}
+	return 0
+}
+
 type FileInfo struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -949,7 +1045,7 @@ type FileInfo struct {
 
 func (x *FileInfo) Reset() {
 	*x = FileInfo{}
-	mi := &file_proto_yate_proto_msgTypes[14]
+	mi := &file_proto_yate_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -961,7 +1057,7 @@ func (x *FileInfo) String() string {
 func (*FileInfo) ProtoMessage() {}
 
 func (x *FileInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[14]
+	mi := &file_proto_yate_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -974,7 +1070,7 @@ func (x *FileInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileInfo.ProtoReflect.Descriptor instead.
 func (*FileInfo) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{14}
+	return file_proto_yate_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *FileInfo) GetName() string {
@@ -1022,7 +1118,7 @@ type ReadFileRequest struct {
 
 func (x *ReadFileRequest) Reset() {
 	*x = ReadFileRequest{}
-	mi := &file_proto_yate_proto_msgTypes[15]
+	mi := &file_proto_yate_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1034,7 +1130,7 @@ func (x *ReadFileRequest) String() string {
 func (*ReadFileRequest) ProtoMessage() {}
 
 func (x *ReadFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[15]
+	mi := &file_proto_yate_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1047,7 +1143,7 @@ func (x *ReadFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFileRequest.ProtoReflect.Descriptor instead.
 func (*ReadFileRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{15}
+	return file_proto_yate_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReadFileRequest) GetAuth() *Auth {
@@ -1073,7 +1169,7 @@ type ReadFileResponse struct {
 
 func (x *ReadFileResponse) Reset() {
 	*x = ReadFileResponse{}
-	mi := &file_proto_yate_proto_msgTypes[16]
+	mi := &file_proto_yate_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1085,7 +1181,7 @@ func (x *ReadFileResponse) String() string {
 func (*ReadFileResponse) ProtoMessage() {}
 
 func (x *ReadFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[16]
+	mi := &file_proto_yate_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1098,7 +1194,7 @@ func (x *ReadFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFileResponse.ProtoReflect.Descriptor instead.
 func (*ReadFileResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{16}
+	return file_proto_yate_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ReadFileResponse) GetData() []byte {
@@ -1120,7 +1216,7 @@ type WriteFileRequest struct {
 
 func (x *WriteFileRequest) Reset() {
 	*x = WriteFileRequest{}
-	mi := &file_proto_yate_proto_msgTypes[17]
+	mi := &file_proto_yate_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1132,7 +1228,7 @@ func (x *WriteFileRequest) String() string {
 func (*WriteFileRequest) ProtoMessage() {}
 
 func (x *WriteFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[17]
+	mi := &file_proto_yate_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1145,7 +1241,7 @@ func (x *WriteFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteFileRequest.ProtoReflect.Descriptor instead.
 func (*WriteFileRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{17}
+	return file_proto_yate_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *WriteFileRequest) GetAuth() *Auth {
@@ -1184,7 +1280,7 @@ type WriteFileResponse struct {
 
 func (x *WriteFileResponse) Reset() {
 	*x = WriteFileResponse{}
-	mi := &file_proto_yate_proto_msgTypes[18]
+	mi := &file_proto_yate_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1196,7 +1292,7 @@ func (x *WriteFileResponse) String() string {
 func (*WriteFileResponse) ProtoMessage() {}
 
 func (x *WriteFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[18]
+	mi := &file_proto_yate_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1209,7 +1305,7 @@ func (x *WriteFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteFileResponse.ProtoReflect.Descriptor instead.
 func (*WriteFileResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{18}
+	return file_proto_yate_proto_rawDescGZIP(), []int{20}
 }
 
 type AppendRequest struct {
@@ -1224,7 +1320,7 @@ type AppendRequest struct {
 
 func (x *AppendRequest) Reset() {
 	*x = AppendRequest{}
-	mi := &file_proto_yate_proto_msgTypes[19]
+	mi := &file_proto_yate_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1236,7 +1332,7 @@ func (x *AppendRequest) String() string {
 func (*AppendRequest) ProtoMessage() {}
 
 func (x *AppendRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[19]
+	mi := &file_proto_yate_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1249,7 +1345,7 @@ func (x *AppendRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppendRequest.ProtoReflect.Descriptor instead.
 func (*AppendRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{19}
+	return file_proto_yate_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AppendRequest) GetAuth() *Auth {
@@ -1288,7 +1384,7 @@ type AppendResponse struct {
 
 func (x *AppendResponse) Reset() {
 	*x = AppendResponse{}
-	mi := &file_proto_yate_proto_msgTypes[20]
+	mi := &file_proto_yate_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1300,7 +1396,7 @@ func (x *AppendResponse) String() string {
 func (*AppendResponse) ProtoMessage() {}
 
 func (x *AppendResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[20]
+	mi := &file_proto_yate_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1313,7 +1409,7 @@ func (x *AppendResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppendResponse.ProtoReflect.Descriptor instead.
 func (*AppendResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{20}
+	return file_proto_yate_proto_rawDescGZIP(), []int{22}
 }
 
 type ReadRangeRequest struct {
@@ -1328,7 +1424,7 @@ type ReadRangeRequest struct {
 
 func (x *ReadRangeRequest) Reset() {
 	*x = ReadRangeRequest{}
-	mi := &file_proto_yate_proto_msgTypes[21]
+	mi := &file_proto_yate_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1340,7 +1436,7 @@ func (x *ReadRangeRequest) String() string {
 func (*ReadRangeRequest) ProtoMessage() {}
 
 func (x *ReadRangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[21]
+	mi := &file_proto_yate_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1353,7 +1449,7 @@ func (x *ReadRangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadRangeRequest.ProtoReflect.Descriptor instead.
 func (*ReadRangeRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{21}
+	return file_proto_yate_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ReadRangeRequest) GetAuth() *Auth {
@@ -1393,7 +1489,7 @@ type ReadRangeResponse struct {
 
 func (x *ReadRangeResponse) Reset() {
 	*x = ReadRangeResponse{}
-	mi := &file_proto_yate_proto_msgTypes[22]
+	mi := &file_proto_yate_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1405,7 +1501,7 @@ func (x *ReadRangeResponse) String() string {
 func (*ReadRangeResponse) ProtoMessage() {}
 
 func (x *ReadRangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[22]
+	mi := &file_proto_yate_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1418,7 +1514,7 @@ func (x *ReadRangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadRangeResponse.ProtoReflect.Descriptor instead.
 func (*ReadRangeResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{22}
+	return file_proto_yate_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ReadRangeResponse) GetData() []byte {
@@ -1438,7 +1534,7 @@ type StatRequest struct {
 
 func (x *StatRequest) Reset() {
 	*x = StatRequest{}
-	mi := &file_proto_yate_proto_msgTypes[23]
+	mi := &file_proto_yate_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1450,7 +1546,7 @@ func (x *StatRequest) String() string {
 func (*StatRequest) ProtoMessage() {}
 
 func (x *StatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[23]
+	mi := &file_proto_yate_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1463,7 +1559,7 @@ func (x *StatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatRequest.ProtoReflect.Descriptor instead.
 func (*StatRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{23}
+	return file_proto_yate_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *StatRequest) GetAuth() *Auth {
@@ -1489,7 +1585,7 @@ type StatResponse struct {
 
 func (x *StatResponse) Reset() {
 	*x = StatResponse{}
-	mi := &file_proto_yate_proto_msgTypes[24]
+	mi := &file_proto_yate_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1501,7 +1597,7 @@ func (x *StatResponse) String() string {
 func (*StatResponse) ProtoMessage() {}
 
 func (x *StatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[24]
+	mi := &file_proto_yate_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1514,7 +1610,7 @@ func (x *StatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatResponse.ProtoReflect.Descriptor instead.
 func (*StatResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{24}
+	return file_proto_yate_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *StatResponse) GetInfo() *FileInfo {
@@ -1534,7 +1630,7 @@ type ReadDirRequest struct {
 
 func (x *ReadDirRequest) Reset() {
 	*x = ReadDirRequest{}
-	mi := &file_proto_yate_proto_msgTypes[25]
+	mi := &file_proto_yate_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1546,7 +1642,7 @@ func (x *ReadDirRequest) String() string {
 func (*ReadDirRequest) ProtoMessage() {}
 
 func (x *ReadDirRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[25]
+	mi := &file_proto_yate_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1559,7 +1655,7 @@ func (x *ReadDirRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadDirRequest.ProtoReflect.Descriptor instead.
 func (*ReadDirRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{25}
+	return file_proto_yate_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ReadDirRequest) GetAuth() *Auth {
@@ -1585,7 +1681,7 @@ type ReadDirResponse struct {
 
 func (x *ReadDirResponse) Reset() {
 	*x = ReadDirResponse{}
-	mi := &file_proto_yate_proto_msgTypes[26]
+	mi := &file_proto_yate_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1597,7 +1693,7 @@ func (x *ReadDirResponse) String() string {
 func (*ReadDirResponse) ProtoMessage() {}
 
 func (x *ReadDirResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[26]
+	mi := &file_proto_yate_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1610,7 +1706,7 @@ func (x *ReadDirResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadDirResponse.ProtoReflect.Descriptor instead.
 func (*ReadDirResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{26}
+	return file_proto_yate_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ReadDirResponse) GetEntries() []*FileInfo {
@@ -1630,7 +1726,7 @@ type RemoveRequest struct {
 
 func (x *RemoveRequest) Reset() {
 	*x = RemoveRequest{}
-	mi := &file_proto_yate_proto_msgTypes[27]
+	mi := &file_proto_yate_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1642,7 +1738,7 @@ func (x *RemoveRequest) String() string {
 func (*RemoveRequest) ProtoMessage() {}
 
 func (x *RemoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[27]
+	mi := &file_proto_yate_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1655,7 +1751,7 @@ func (x *RemoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveRequest.ProtoReflect.Descriptor instead.
 func (*RemoveRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{27}
+	return file_proto_yate_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RemoveRequest) GetAuth() *Auth {
@@ -1680,7 +1776,7 @@ type RemoveResponse struct {
 
 func (x *RemoveResponse) Reset() {
 	*x = RemoveResponse{}
-	mi := &file_proto_yate_proto_msgTypes[28]
+	mi := &file_proto_yate_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1692,7 +1788,7 @@ func (x *RemoveResponse) String() string {
 func (*RemoveResponse) ProtoMessage() {}
 
 func (x *RemoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[28]
+	mi := &file_proto_yate_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1705,7 +1801,7 @@ func (x *RemoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveResponse.ProtoReflect.Descriptor instead.
 func (*RemoveResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{28}
+	return file_proto_yate_proto_rawDescGZIP(), []int{30}
 }
 
 type RemoveAllRequest struct {
@@ -1718,7 +1814,7 @@ type RemoveAllRequest struct {
 
 func (x *RemoveAllRequest) Reset() {
 	*x = RemoveAllRequest{}
-	mi := &file_proto_yate_proto_msgTypes[29]
+	mi := &file_proto_yate_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1730,7 +1826,7 @@ func (x *RemoveAllRequest) String() string {
 func (*RemoveAllRequest) ProtoMessage() {}
 
 func (x *RemoveAllRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[29]
+	mi := &file_proto_yate_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1743,7 +1839,7 @@ func (x *RemoveAllRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAllRequest.ProtoReflect.Descriptor instead.
 func (*RemoveAllRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{29}
+	return file_proto_yate_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RemoveAllRequest) GetAuth() *Auth {
@@ -1768,7 +1864,7 @@ type RemoveAllResponse struct {
 
 func (x *RemoveAllResponse) Reset() {
 	*x = RemoveAllResponse{}
-	mi := &file_proto_yate_proto_msgTypes[30]
+	mi := &file_proto_yate_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1780,7 +1876,7 @@ func (x *RemoveAllResponse) String() string {
 func (*RemoveAllResponse) ProtoMessage() {}
 
 func (x *RemoveAllResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[30]
+	mi := &file_proto_yate_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1793,7 +1889,7 @@ func (x *RemoveAllResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAllResponse.ProtoReflect.Descriptor instead.
 func (*RemoveAllResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{30}
+	return file_proto_yate_proto_rawDescGZIP(), []int{32}
 }
 
 type MkdirAllRequest struct {
@@ -1807,7 +1903,7 @@ type MkdirAllRequest struct {
 
 func (x *MkdirAllRequest) Reset() {
 	*x = MkdirAllRequest{}
-	mi := &file_proto_yate_proto_msgTypes[31]
+	mi := &file_proto_yate_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1819,7 +1915,7 @@ func (x *MkdirAllRequest) String() string {
 func (*MkdirAllRequest) ProtoMessage() {}
 
 func (x *MkdirAllRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[31]
+	mi := &file_proto_yate_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1832,7 +1928,7 @@ func (x *MkdirAllRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MkdirAllRequest.ProtoReflect.Descriptor instead.
 func (*MkdirAllRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{31}
+	return file_proto_yate_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *MkdirAllRequest) GetAuth() *Auth {
@@ -1864,7 +1960,7 @@ type MkdirAllResponse struct {
 
 func (x *MkdirAllResponse) Reset() {
 	*x = MkdirAllResponse{}
-	mi := &file_proto_yate_proto_msgTypes[32]
+	mi := &file_proto_yate_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1876,7 +1972,7 @@ func (x *MkdirAllResponse) String() string {
 func (*MkdirAllResponse) ProtoMessage() {}
 
 func (x *MkdirAllResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[32]
+	mi := &file_proto_yate_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1889,7 +1985,7 @@ func (x *MkdirAllResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MkdirAllResponse.ProtoReflect.Descriptor instead.
 func (*MkdirAllResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{32}
+	return file_proto_yate_proto_rawDescGZIP(), []int{34}
 }
 
 type MoveRequest struct {
@@ -1903,7 +1999,7 @@ type MoveRequest struct {
 
 func (x *MoveRequest) Reset() {
 	*x = MoveRequest{}
-	mi := &file_proto_yate_proto_msgTypes[33]
+	mi := &file_proto_yate_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1915,7 +2011,7 @@ func (x *MoveRequest) String() string {
 func (*MoveRequest) ProtoMessage() {}
 
 func (x *MoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[33]
+	mi := &file_proto_yate_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1928,7 +2024,7 @@ func (x *MoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveRequest.ProtoReflect.Descriptor instead.
 func (*MoveRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{33}
+	return file_proto_yate_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *MoveRequest) GetAuth() *Auth {
@@ -1960,7 +2056,7 @@ type MoveResponse struct {
 
 func (x *MoveResponse) Reset() {
 	*x = MoveResponse{}
-	mi := &file_proto_yate_proto_msgTypes[34]
+	mi := &file_proto_yate_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1972,7 +2068,7 @@ func (x *MoveResponse) String() string {
 func (*MoveResponse) ProtoMessage() {}
 
 func (x *MoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[34]
+	mi := &file_proto_yate_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1985,7 +2081,7 @@ func (x *MoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveResponse.ProtoReflect.Descriptor instead.
 func (*MoveResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{34}
+	return file_proto_yate_proto_rawDescGZIP(), []int{36}
 }
 
 type CopyRequest struct {
@@ -1999,7 +2095,7 @@ type CopyRequest struct {
 
 func (x *CopyRequest) Reset() {
 	*x = CopyRequest{}
-	mi := &file_proto_yate_proto_msgTypes[35]
+	mi := &file_proto_yate_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2011,7 +2107,7 @@ func (x *CopyRequest) String() string {
 func (*CopyRequest) ProtoMessage() {}
 
 func (x *CopyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[35]
+	mi := &file_proto_yate_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2024,7 +2120,7 @@ func (x *CopyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyRequest.ProtoReflect.Descriptor instead.
 func (*CopyRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{35}
+	return file_proto_yate_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *CopyRequest) GetAuth() *Auth {
@@ -2056,7 +2152,7 @@ type CopyResponse struct {
 
 func (x *CopyResponse) Reset() {
 	*x = CopyResponse{}
-	mi := &file_proto_yate_proto_msgTypes[36]
+	mi := &file_proto_yate_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2068,7 +2164,7 @@ func (x *CopyResponse) String() string {
 func (*CopyResponse) ProtoMessage() {}
 
 func (x *CopyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[36]
+	mi := &file_proto_yate_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2081,7 +2177,7 @@ func (x *CopyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyResponse.ProtoReflect.Descriptor instead.
 func (*CopyResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{36}
+	return file_proto_yate_proto_rawDescGZIP(), []int{38}
 }
 
 type ExecSpec struct {
@@ -2097,7 +2193,7 @@ type ExecSpec struct {
 
 func (x *ExecSpec) Reset() {
 	*x = ExecSpec{}
-	mi := &file_proto_yate_proto_msgTypes[37]
+	mi := &file_proto_yate_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2109,7 +2205,7 @@ func (x *ExecSpec) String() string {
 func (*ExecSpec) ProtoMessage() {}
 
 func (x *ExecSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[37]
+	mi := &file_proto_yate_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2122,7 +2218,7 @@ func (x *ExecSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecSpec.ProtoReflect.Descriptor instead.
 func (*ExecSpec) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{37}
+	return file_proto_yate_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ExecSpec) GetCommand() string {
@@ -2174,7 +2270,7 @@ type ExecClientFrame struct {
 
 func (x *ExecClientFrame) Reset() {
 	*x = ExecClientFrame{}
-	mi := &file_proto_yate_proto_msgTypes[38]
+	mi := &file_proto_yate_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2186,7 +2282,7 @@ func (x *ExecClientFrame) String() string {
 func (*ExecClientFrame) ProtoMessage() {}
 
 func (x *ExecClientFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[38]
+	mi := &file_proto_yate_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2199,7 +2295,7 @@ func (x *ExecClientFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecClientFrame.ProtoReflect.Descriptor instead.
 func (*ExecClientFrame) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{38}
+	return file_proto_yate_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ExecClientFrame) GetFrame() isExecClientFrame_Frame {
@@ -2273,7 +2369,7 @@ type ExecServerFrame struct {
 
 func (x *ExecServerFrame) Reset() {
 	*x = ExecServerFrame{}
-	mi := &file_proto_yate_proto_msgTypes[39]
+	mi := &file_proto_yate_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2285,7 +2381,7 @@ func (x *ExecServerFrame) String() string {
 func (*ExecServerFrame) ProtoMessage() {}
 
 func (x *ExecServerFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[39]
+	mi := &file_proto_yate_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2298,7 +2394,7 @@ func (x *ExecServerFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecServerFrame.ProtoReflect.Descriptor instead.
 func (*ExecServerFrame) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{39}
+	return file_proto_yate_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ExecServerFrame) GetFrame() isExecServerFrame_Frame {
@@ -2385,7 +2481,7 @@ type BootstrapChunk struct {
 
 func (x *BootstrapChunk) Reset() {
 	*x = BootstrapChunk{}
-	mi := &file_proto_yate_proto_msgTypes[40]
+	mi := &file_proto_yate_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2397,7 +2493,7 @@ func (x *BootstrapChunk) String() string {
 func (*BootstrapChunk) ProtoMessage() {}
 
 func (x *BootstrapChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[40]
+	mi := &file_proto_yate_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2410,7 +2506,7 @@ func (x *BootstrapChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootstrapChunk.ProtoReflect.Descriptor instead.
 func (*BootstrapChunk) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{40}
+	return file_proto_yate_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *BootstrapChunk) GetFrame() isBootstrapChunk_Frame {
@@ -2464,7 +2560,7 @@ type BootstrapResponse struct {
 
 func (x *BootstrapResponse) Reset() {
 	*x = BootstrapResponse{}
-	mi := &file_proto_yate_proto_msgTypes[41]
+	mi := &file_proto_yate_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2476,7 +2572,7 @@ func (x *BootstrapResponse) String() string {
 func (*BootstrapResponse) ProtoMessage() {}
 
 func (x *BootstrapResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[41]
+	mi := &file_proto_yate_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2489,7 +2585,7 @@ func (x *BootstrapResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootstrapResponse.ProtoReflect.Descriptor instead.
 func (*BootstrapResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{41}
+	return file_proto_yate_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *BootstrapResponse) GetBytesReceived() int64 {
@@ -2518,7 +2614,7 @@ type StateToken struct {
 
 func (x *StateToken) Reset() {
 	*x = StateToken{}
-	mi := &file_proto_yate_proto_msgTypes[42]
+	mi := &file_proto_yate_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2530,7 +2626,7 @@ func (x *StateToken) String() string {
 func (*StateToken) ProtoMessage() {}
 
 func (x *StateToken) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[42]
+	mi := &file_proto_yate_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2543,7 +2639,7 @@ func (x *StateToken) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StateToken.ProtoReflect.Descriptor instead.
 func (*StateToken) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{42}
+	return file_proto_yate_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *StateToken) GetId() string {
@@ -2586,7 +2682,7 @@ type DeltaEntry struct {
 
 func (x *DeltaEntry) Reset() {
 	*x = DeltaEntry{}
-	mi := &file_proto_yate_proto_msgTypes[43]
+	mi := &file_proto_yate_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2598,7 +2694,7 @@ func (x *DeltaEntry) String() string {
 func (*DeltaEntry) ProtoMessage() {}
 
 func (x *DeltaEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[43]
+	mi := &file_proto_yate_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2611,7 +2707,7 @@ func (x *DeltaEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeltaEntry.ProtoReflect.Descriptor instead.
 func (*DeltaEntry) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{43}
+	return file_proto_yate_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *DeltaEntry) GetOp() DeltaEntry_Op {
@@ -2659,7 +2755,7 @@ type SealedDelta struct {
 
 func (x *SealedDelta) Reset() {
 	*x = SealedDelta{}
-	mi := &file_proto_yate_proto_msgTypes[44]
+	mi := &file_proto_yate_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2671,7 +2767,7 @@ func (x *SealedDelta) String() string {
 func (*SealedDelta) ProtoMessage() {}
 
 func (x *SealedDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[44]
+	mi := &file_proto_yate_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2684,7 +2780,7 @@ func (x *SealedDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SealedDelta.ProtoReflect.Descriptor instead.
 func (*SealedDelta) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{44}
+	return file_proto_yate_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SealedDelta) GetBase() *StateToken {
@@ -2745,7 +2841,7 @@ type CaptureRequest struct {
 
 func (x *CaptureRequest) Reset() {
 	*x = CaptureRequest{}
-	mi := &file_proto_yate_proto_msgTypes[45]
+	mi := &file_proto_yate_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2757,7 +2853,7 @@ func (x *CaptureRequest) String() string {
 func (*CaptureRequest) ProtoMessage() {}
 
 func (x *CaptureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[45]
+	mi := &file_proto_yate_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2770,7 +2866,7 @@ func (x *CaptureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureRequest.ProtoReflect.Descriptor instead.
 func (*CaptureRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{45}
+	return file_proto_yate_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CaptureRequest) GetAuth() *Auth {
@@ -2789,7 +2885,7 @@ type CaptureResponse struct {
 
 func (x *CaptureResponse) Reset() {
 	*x = CaptureResponse{}
-	mi := &file_proto_yate_proto_msgTypes[46]
+	mi := &file_proto_yate_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2801,7 +2897,7 @@ func (x *CaptureResponse) String() string {
 func (*CaptureResponse) ProtoMessage() {}
 
 func (x *CaptureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[46]
+	mi := &file_proto_yate_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2814,7 +2910,7 @@ func (x *CaptureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureResponse.ProtoReflect.Descriptor instead.
 func (*CaptureResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{46}
+	return file_proto_yate_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CaptureResponse) GetState() *StateToken {
@@ -2835,7 +2931,7 @@ type DiffRequest struct {
 
 func (x *DiffRequest) Reset() {
 	*x = DiffRequest{}
-	mi := &file_proto_yate_proto_msgTypes[47]
+	mi := &file_proto_yate_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2847,7 +2943,7 @@ func (x *DiffRequest) String() string {
 func (*DiffRequest) ProtoMessage() {}
 
 func (x *DiffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[47]
+	mi := &file_proto_yate_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2860,7 +2956,7 @@ func (x *DiffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffRequest.ProtoReflect.Descriptor instead.
 func (*DiffRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{47}
+	return file_proto_yate_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *DiffRequest) GetAuth() *Auth {
@@ -2895,7 +2991,7 @@ type DiffResponse struct {
 
 func (x *DiffResponse) Reset() {
 	*x = DiffResponse{}
-	mi := &file_proto_yate_proto_msgTypes[48]
+	mi := &file_proto_yate_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2907,7 +3003,7 @@ func (x *DiffResponse) String() string {
 func (*DiffResponse) ProtoMessage() {}
 
 func (x *DiffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[48]
+	mi := &file_proto_yate_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2920,7 +3016,7 @@ func (x *DiffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffResponse.ProtoReflect.Descriptor instead.
 func (*DiffResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{48}
+	return file_proto_yate_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *DiffResponse) GetDiff() string {
@@ -2956,7 +3052,7 @@ type ApplyOutRequest struct {
 
 func (x *ApplyOutRequest) Reset() {
 	*x = ApplyOutRequest{}
-	mi := &file_proto_yate_proto_msgTypes[49]
+	mi := &file_proto_yate_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2968,7 +3064,7 @@ func (x *ApplyOutRequest) String() string {
 func (*ApplyOutRequest) ProtoMessage() {}
 
 func (x *ApplyOutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[49]
+	mi := &file_proto_yate_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2981,7 +3077,7 @@ func (x *ApplyOutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyOutRequest.ProtoReflect.Descriptor instead.
 func (*ApplyOutRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{49}
+	return file_proto_yate_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ApplyOutRequest) GetAuth() *Auth {
@@ -3022,7 +3118,7 @@ type ApplyOutResponse struct {
 
 func (x *ApplyOutResponse) Reset() {
 	*x = ApplyOutResponse{}
-	mi := &file_proto_yate_proto_msgTypes[50]
+	mi := &file_proto_yate_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3034,7 +3130,7 @@ func (x *ApplyOutResponse) String() string {
 func (*ApplyOutResponse) ProtoMessage() {}
 
 func (x *ApplyOutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[50]
+	mi := &file_proto_yate_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3047,7 +3143,7 @@ func (x *ApplyOutResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyOutResponse.ProtoReflect.Descriptor instead.
 func (*ApplyOutResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{50}
+	return file_proto_yate_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ApplyOutResponse) GetAllowed() []string {
@@ -3074,7 +3170,7 @@ type SealRequest struct {
 
 func (x *SealRequest) Reset() {
 	*x = SealRequest{}
-	mi := &file_proto_yate_proto_msgTypes[51]
+	mi := &file_proto_yate_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3086,7 +3182,7 @@ func (x *SealRequest) String() string {
 func (*SealRequest) ProtoMessage() {}
 
 func (x *SealRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[51]
+	mi := &file_proto_yate_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3099,7 +3195,7 @@ func (x *SealRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SealRequest.ProtoReflect.Descriptor instead.
 func (*SealRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{51}
+	return file_proto_yate_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *SealRequest) GetAuth() *Auth {
@@ -3125,7 +3221,7 @@ type SealResponse struct {
 
 func (x *SealResponse) Reset() {
 	*x = SealResponse{}
-	mi := &file_proto_yate_proto_msgTypes[52]
+	mi := &file_proto_yate_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3137,7 +3233,7 @@ func (x *SealResponse) String() string {
 func (*SealResponse) ProtoMessage() {}
 
 func (x *SealResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[52]
+	mi := &file_proto_yate_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3150,7 +3246,7 @@ func (x *SealResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SealResponse.ProtoReflect.Descriptor instead.
 func (*SealResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{52}
+	return file_proto_yate_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *SealResponse) GetDelta() *SealedDelta {
@@ -3170,7 +3266,7 @@ type WorldRequest struct {
 
 func (x *WorldRequest) Reset() {
 	*x = WorldRequest{}
-	mi := &file_proto_yate_proto_msgTypes[53]
+	mi := &file_proto_yate_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3182,7 +3278,7 @@ func (x *WorldRequest) String() string {
 func (*WorldRequest) ProtoMessage() {}
 
 func (x *WorldRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[53]
+	mi := &file_proto_yate_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3195,7 +3291,7 @@ func (x *WorldRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorldRequest.ProtoReflect.Descriptor instead.
 func (*WorldRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{53}
+	return file_proto_yate_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *WorldRequest) GetAuth() *Auth {
@@ -3221,7 +3317,7 @@ type WorldResponse struct {
 
 func (x *WorldResponse) Reset() {
 	*x = WorldResponse{}
-	mi := &file_proto_yate_proto_msgTypes[54]
+	mi := &file_proto_yate_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3233,7 +3329,7 @@ func (x *WorldResponse) String() string {
 func (*WorldResponse) ProtoMessage() {}
 
 func (x *WorldResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[54]
+	mi := &file_proto_yate_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3246,7 +3342,7 @@ func (x *WorldResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorldResponse.ProtoReflect.Descriptor instead.
 func (*WorldResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{54}
+	return file_proto_yate_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *WorldResponse) GetWorld() *WorldHandle {
@@ -3265,7 +3361,7 @@ type CapabilitiesRequest struct {
 
 func (x *CapabilitiesRequest) Reset() {
 	*x = CapabilitiesRequest{}
-	mi := &file_proto_yate_proto_msgTypes[55]
+	mi := &file_proto_yate_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3277,7 +3373,7 @@ func (x *CapabilitiesRequest) String() string {
 func (*CapabilitiesRequest) ProtoMessage() {}
 
 func (x *CapabilitiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[55]
+	mi := &file_proto_yate_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3290,7 +3386,7 @@ func (x *CapabilitiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapabilitiesRequest.ProtoReflect.Descriptor instead.
 func (*CapabilitiesRequest) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{55}
+	return file_proto_yate_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *CapabilitiesRequest) GetAuth() *Auth {
@@ -3313,7 +3409,7 @@ type CapabilitiesResponse struct {
 
 func (x *CapabilitiesResponse) Reset() {
 	*x = CapabilitiesResponse{}
-	mi := &file_proto_yate_proto_msgTypes[56]
+	mi := &file_proto_yate_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3325,7 +3421,7 @@ func (x *CapabilitiesResponse) String() string {
 func (*CapabilitiesResponse) ProtoMessage() {}
 
 func (x *CapabilitiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_yate_proto_msgTypes[56]
+	mi := &file_proto_yate_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3338,7 +3434,7 @@ func (x *CapabilitiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapabilitiesResponse.ProtoReflect.Descriptor instead.
 func (*CapabilitiesResponse) Descriptor() ([]byte, []int) {
-	return file_proto_yate_proto_rawDescGZIP(), []int{56}
+	return file_proto_yate_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *CapabilitiesResponse) GetEnforcementEvidence() string {
@@ -3443,7 +3539,12 @@ const file_proto_yate_proto_rawDesc = "" +
 	"\x05world\x18\x02 \x01(\v2\x14.yate.v1.WorldHandleR\x05world\"3\n" +
 	"\x0eDestroyRequest\x12!\n" +
 	"\x04auth\x18\x01 \x01(\v2\r.yate.v1.AuthR\x04auth\"\x11\n" +
-	"\x0fDestroyResponse\"\x83\x01\n" +
+	"\x0fDestroyResponse\"2\n" +
+	"\rRotateRequest\x12!\n" +
+	"\x04auth\x18\x01 \x01(\v2\r.yate.v1.AuthR\x04auth\"c\n" +
+	"\x0eRotateResponse\x12)\n" +
+	"\x10capability_token\x18\x01 \x01(\tR\x0fcapabilityToken\x12&\n" +
+	"\x0fexpires_at_unix\x18\x02 \x01(\x03R\rexpiresAtUnix\"\x83\x01\n" +
 	"\bFileInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x03R\x04size\x12\x12\n" +
@@ -3594,12 +3695,13 @@ const file_proto_yate_proto_rawDesc = "" +
 	"worldState\x12\"\n" +
 	"\fcapabilities\x18\x03 \x03(\tR\fcapabilities\x12'\n" +
 	"\x0fservice_version\x18\x04 \x01(\tR\x0eserviceVersion\x12)\n" +
-	"\x10protocol_version\x18\x05 \x01(\tR\x0fprotocolVersion2\xb0\r\n" +
+	"\x10protocol_version\x18\x05 \x01(\tR\x0fprotocolVersion2\xeb\r\n" +
 	"\x04Yate\x12<\n" +
 	"\aVersion\x12\x17.yate.v1.VersionRequest\x1a\x18.yate.v1.VersionResponse\x123\n" +
 	"\x04Open\x12\x14.yate.v1.OpenRequest\x1a\x15.yate.v1.OpenResponse\x126\n" +
 	"\x05Probe\x12\x15.yate.v1.ProbeRequest\x1a\x16.yate.v1.ProbeResponse\x129\n" +
-	"\x06Create\x12\x16.yate.v1.CreateRequest\x1a\x17.yate.v1.CreateResponse\x12<\n" +
+	"\x06Create\x12\x16.yate.v1.CreateRequest\x1a\x17.yate.v1.CreateResponse\x129\n" +
+	"\x06Rotate\x12\x16.yate.v1.RotateRequest\x1a\x17.yate.v1.RotateResponse\x12<\n" +
 	"\aDestroy\x12\x17.yate.v1.DestroyRequest\x1a\x18.yate.v1.DestroyResponse\x12?\n" +
 	"\bReadFile\x12\x18.yate.v1.ReadFileRequest\x1a\x19.yate.v1.ReadFileResponse\x12B\n" +
 	"\tWriteFile\x12\x19.yate.v1.WriteFileRequest\x1a\x1a.yate.v1.WriteFileResponse\x129\n" +
@@ -3639,7 +3741,7 @@ func file_proto_yate_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_yate_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_proto_yate_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
+var file_proto_yate_proto_msgTypes = make([]protoimpl.MessageInfo, 59)
 var file_proto_yate_proto_goTypes = []any{
 	(DeltaEntry_Op)(0),           // 0: yate.v1.DeltaEntry.Op
 	(*Auth)(nil),                 // 1: yate.v1.Auth
@@ -3656,49 +3758,51 @@ var file_proto_yate_proto_goTypes = []any{
 	(*CreateResponse)(nil),       // 12: yate.v1.CreateResponse
 	(*DestroyRequest)(nil),       // 13: yate.v1.DestroyRequest
 	(*DestroyResponse)(nil),      // 14: yate.v1.DestroyResponse
-	(*FileInfo)(nil),             // 15: yate.v1.FileInfo
-	(*ReadFileRequest)(nil),      // 16: yate.v1.ReadFileRequest
-	(*ReadFileResponse)(nil),     // 17: yate.v1.ReadFileResponse
-	(*WriteFileRequest)(nil),     // 18: yate.v1.WriteFileRequest
-	(*WriteFileResponse)(nil),    // 19: yate.v1.WriteFileResponse
-	(*AppendRequest)(nil),        // 20: yate.v1.AppendRequest
-	(*AppendResponse)(nil),       // 21: yate.v1.AppendResponse
-	(*ReadRangeRequest)(nil),     // 22: yate.v1.ReadRangeRequest
-	(*ReadRangeResponse)(nil),    // 23: yate.v1.ReadRangeResponse
-	(*StatRequest)(nil),          // 24: yate.v1.StatRequest
-	(*StatResponse)(nil),         // 25: yate.v1.StatResponse
-	(*ReadDirRequest)(nil),       // 26: yate.v1.ReadDirRequest
-	(*ReadDirResponse)(nil),      // 27: yate.v1.ReadDirResponse
-	(*RemoveRequest)(nil),        // 28: yate.v1.RemoveRequest
-	(*RemoveResponse)(nil),       // 29: yate.v1.RemoveResponse
-	(*RemoveAllRequest)(nil),     // 30: yate.v1.RemoveAllRequest
-	(*RemoveAllResponse)(nil),    // 31: yate.v1.RemoveAllResponse
-	(*MkdirAllRequest)(nil),      // 32: yate.v1.MkdirAllRequest
-	(*MkdirAllResponse)(nil),     // 33: yate.v1.MkdirAllResponse
-	(*MoveRequest)(nil),          // 34: yate.v1.MoveRequest
-	(*MoveResponse)(nil),         // 35: yate.v1.MoveResponse
-	(*CopyRequest)(nil),          // 36: yate.v1.CopyRequest
-	(*CopyResponse)(nil),         // 37: yate.v1.CopyResponse
-	(*ExecSpec)(nil),             // 38: yate.v1.ExecSpec
-	(*ExecClientFrame)(nil),      // 39: yate.v1.ExecClientFrame
-	(*ExecServerFrame)(nil),      // 40: yate.v1.ExecServerFrame
-	(*BootstrapChunk)(nil),       // 41: yate.v1.BootstrapChunk
-	(*BootstrapResponse)(nil),    // 42: yate.v1.BootstrapResponse
-	(*StateToken)(nil),           // 43: yate.v1.StateToken
-	(*DeltaEntry)(nil),           // 44: yate.v1.DeltaEntry
-	(*SealedDelta)(nil),          // 45: yate.v1.SealedDelta
-	(*CaptureRequest)(nil),       // 46: yate.v1.CaptureRequest
-	(*CaptureResponse)(nil),      // 47: yate.v1.CaptureResponse
-	(*DiffRequest)(nil),          // 48: yate.v1.DiffRequest
-	(*DiffResponse)(nil),         // 49: yate.v1.DiffResponse
-	(*ApplyOutRequest)(nil),      // 50: yate.v1.ApplyOutRequest
-	(*ApplyOutResponse)(nil),     // 51: yate.v1.ApplyOutResponse
-	(*SealRequest)(nil),          // 52: yate.v1.SealRequest
-	(*SealResponse)(nil),         // 53: yate.v1.SealResponse
-	(*WorldRequest)(nil),         // 54: yate.v1.WorldRequest
-	(*WorldResponse)(nil),        // 55: yate.v1.WorldResponse
-	(*CapabilitiesRequest)(nil),  // 56: yate.v1.CapabilitiesRequest
-	(*CapabilitiesResponse)(nil), // 57: yate.v1.CapabilitiesResponse
+	(*RotateRequest)(nil),        // 15: yate.v1.RotateRequest
+	(*RotateResponse)(nil),       // 16: yate.v1.RotateResponse
+	(*FileInfo)(nil),             // 17: yate.v1.FileInfo
+	(*ReadFileRequest)(nil),      // 18: yate.v1.ReadFileRequest
+	(*ReadFileResponse)(nil),     // 19: yate.v1.ReadFileResponse
+	(*WriteFileRequest)(nil),     // 20: yate.v1.WriteFileRequest
+	(*WriteFileResponse)(nil),    // 21: yate.v1.WriteFileResponse
+	(*AppendRequest)(nil),        // 22: yate.v1.AppendRequest
+	(*AppendResponse)(nil),       // 23: yate.v1.AppendResponse
+	(*ReadRangeRequest)(nil),     // 24: yate.v1.ReadRangeRequest
+	(*ReadRangeResponse)(nil),    // 25: yate.v1.ReadRangeResponse
+	(*StatRequest)(nil),          // 26: yate.v1.StatRequest
+	(*StatResponse)(nil),         // 27: yate.v1.StatResponse
+	(*ReadDirRequest)(nil),       // 28: yate.v1.ReadDirRequest
+	(*ReadDirResponse)(nil),      // 29: yate.v1.ReadDirResponse
+	(*RemoveRequest)(nil),        // 30: yate.v1.RemoveRequest
+	(*RemoveResponse)(nil),       // 31: yate.v1.RemoveResponse
+	(*RemoveAllRequest)(nil),     // 32: yate.v1.RemoveAllRequest
+	(*RemoveAllResponse)(nil),    // 33: yate.v1.RemoveAllResponse
+	(*MkdirAllRequest)(nil),      // 34: yate.v1.MkdirAllRequest
+	(*MkdirAllResponse)(nil),     // 35: yate.v1.MkdirAllResponse
+	(*MoveRequest)(nil),          // 36: yate.v1.MoveRequest
+	(*MoveResponse)(nil),         // 37: yate.v1.MoveResponse
+	(*CopyRequest)(nil),          // 38: yate.v1.CopyRequest
+	(*CopyResponse)(nil),         // 39: yate.v1.CopyResponse
+	(*ExecSpec)(nil),             // 40: yate.v1.ExecSpec
+	(*ExecClientFrame)(nil),      // 41: yate.v1.ExecClientFrame
+	(*ExecServerFrame)(nil),      // 42: yate.v1.ExecServerFrame
+	(*BootstrapChunk)(nil),       // 43: yate.v1.BootstrapChunk
+	(*BootstrapResponse)(nil),    // 44: yate.v1.BootstrapResponse
+	(*StateToken)(nil),           // 45: yate.v1.StateToken
+	(*DeltaEntry)(nil),           // 46: yate.v1.DeltaEntry
+	(*SealedDelta)(nil),          // 47: yate.v1.SealedDelta
+	(*CaptureRequest)(nil),       // 48: yate.v1.CaptureRequest
+	(*CaptureResponse)(nil),      // 49: yate.v1.CaptureResponse
+	(*DiffRequest)(nil),          // 50: yate.v1.DiffRequest
+	(*DiffResponse)(nil),         // 51: yate.v1.DiffResponse
+	(*ApplyOutRequest)(nil),      // 52: yate.v1.ApplyOutRequest
+	(*ApplyOutResponse)(nil),     // 53: yate.v1.ApplyOutResponse
+	(*SealRequest)(nil),          // 54: yate.v1.SealRequest
+	(*SealResponse)(nil),         // 55: yate.v1.SealResponse
+	(*WorldRequest)(nil),         // 56: yate.v1.WorldRequest
+	(*WorldResponse)(nil),        // 57: yate.v1.WorldResponse
+	(*CapabilitiesRequest)(nil),  // 58: yate.v1.CapabilitiesRequest
+	(*CapabilitiesResponse)(nil), // 59: yate.v1.CapabilitiesResponse
 }
 var file_proto_yate_proto_depIdxs = []int32{
 	2,  // 0: yate.v1.Grant.limits:type_name -> yate.v1.Limits
@@ -3707,100 +3811,103 @@ var file_proto_yate_proto_depIdxs = []int32{
 	1,  // 3: yate.v1.CreateRequest.auth:type_name -> yate.v1.Auth
 	4,  // 4: yate.v1.CreateResponse.world:type_name -> yate.v1.WorldHandle
 	1,  // 5: yate.v1.DestroyRequest.auth:type_name -> yate.v1.Auth
-	1,  // 6: yate.v1.ReadFileRequest.auth:type_name -> yate.v1.Auth
-	1,  // 7: yate.v1.WriteFileRequest.auth:type_name -> yate.v1.Auth
-	1,  // 8: yate.v1.AppendRequest.auth:type_name -> yate.v1.Auth
-	1,  // 9: yate.v1.ReadRangeRequest.auth:type_name -> yate.v1.Auth
-	1,  // 10: yate.v1.StatRequest.auth:type_name -> yate.v1.Auth
-	15, // 11: yate.v1.StatResponse.info:type_name -> yate.v1.FileInfo
-	1,  // 12: yate.v1.ReadDirRequest.auth:type_name -> yate.v1.Auth
-	15, // 13: yate.v1.ReadDirResponse.entries:type_name -> yate.v1.FileInfo
-	1,  // 14: yate.v1.RemoveRequest.auth:type_name -> yate.v1.Auth
-	1,  // 15: yate.v1.RemoveAllRequest.auth:type_name -> yate.v1.Auth
-	1,  // 16: yate.v1.MkdirAllRequest.auth:type_name -> yate.v1.Auth
-	1,  // 17: yate.v1.MoveRequest.auth:type_name -> yate.v1.Auth
-	1,  // 18: yate.v1.CopyRequest.auth:type_name -> yate.v1.Auth
-	1,  // 19: yate.v1.ExecClientFrame.auth:type_name -> yate.v1.Auth
-	38, // 20: yate.v1.ExecClientFrame.start:type_name -> yate.v1.ExecSpec
-	1,  // 21: yate.v1.BootstrapChunk.auth:type_name -> yate.v1.Auth
-	0,  // 22: yate.v1.DeltaEntry.op:type_name -> yate.v1.DeltaEntry.Op
-	43, // 23: yate.v1.SealedDelta.base:type_name -> yate.v1.StateToken
-	43, // 24: yate.v1.SealedDelta.post:type_name -> yate.v1.StateToken
-	44, // 25: yate.v1.SealedDelta.entries:type_name -> yate.v1.DeltaEntry
-	1,  // 26: yate.v1.CaptureRequest.auth:type_name -> yate.v1.Auth
-	43, // 27: yate.v1.CaptureResponse.state:type_name -> yate.v1.StateToken
-	1,  // 28: yate.v1.DiffRequest.auth:type_name -> yate.v1.Auth
-	43, // 29: yate.v1.DiffRequest.state:type_name -> yate.v1.StateToken
-	45, // 30: yate.v1.DiffResponse.delta:type_name -> yate.v1.SealedDelta
-	1,  // 31: yate.v1.ApplyOutRequest.auth:type_name -> yate.v1.Auth
-	45, // 32: yate.v1.ApplyOutRequest.delta:type_name -> yate.v1.SealedDelta
-	1,  // 33: yate.v1.SealRequest.auth:type_name -> yate.v1.Auth
-	43, // 34: yate.v1.SealRequest.state:type_name -> yate.v1.StateToken
-	45, // 35: yate.v1.SealResponse.delta:type_name -> yate.v1.SealedDelta
-	1,  // 36: yate.v1.WorldRequest.auth:type_name -> yate.v1.Auth
-	4,  // 37: yate.v1.WorldResponse.world:type_name -> yate.v1.WorldHandle
-	1,  // 38: yate.v1.CapabilitiesRequest.auth:type_name -> yate.v1.Auth
-	5,  // 39: yate.v1.Yate.Version:input_type -> yate.v1.VersionRequest
-	7,  // 40: yate.v1.Yate.Open:input_type -> yate.v1.OpenRequest
-	9,  // 41: yate.v1.Yate.Probe:input_type -> yate.v1.ProbeRequest
-	11, // 42: yate.v1.Yate.Create:input_type -> yate.v1.CreateRequest
-	13, // 43: yate.v1.Yate.Destroy:input_type -> yate.v1.DestroyRequest
-	16, // 44: yate.v1.Yate.ReadFile:input_type -> yate.v1.ReadFileRequest
-	18, // 45: yate.v1.Yate.WriteFile:input_type -> yate.v1.WriteFileRequest
-	20, // 46: yate.v1.Yate.Append:input_type -> yate.v1.AppendRequest
-	22, // 47: yate.v1.Yate.ReadRange:input_type -> yate.v1.ReadRangeRequest
-	24, // 48: yate.v1.Yate.Stat:input_type -> yate.v1.StatRequest
-	24, // 49: yate.v1.Yate.Lstat:input_type -> yate.v1.StatRequest
-	26, // 50: yate.v1.Yate.ReadDir:input_type -> yate.v1.ReadDirRequest
-	28, // 51: yate.v1.Yate.Remove:input_type -> yate.v1.RemoveRequest
-	30, // 52: yate.v1.Yate.RemoveAll:input_type -> yate.v1.RemoveAllRequest
-	32, // 53: yate.v1.Yate.MkdirAll:input_type -> yate.v1.MkdirAllRequest
-	34, // 54: yate.v1.Yate.Move:input_type -> yate.v1.MoveRequest
-	36, // 55: yate.v1.Yate.Copy:input_type -> yate.v1.CopyRequest
-	39, // 56: yate.v1.Yate.Exec:input_type -> yate.v1.ExecClientFrame
-	41, // 57: yate.v1.Yate.Bootstrap:input_type -> yate.v1.BootstrapChunk
-	46, // 58: yate.v1.Yate.Capture:input_type -> yate.v1.CaptureRequest
-	48, // 59: yate.v1.Yate.DiffSinceBaseline:input_type -> yate.v1.DiffRequest
-	50, // 60: yate.v1.Yate.ApplyOut:input_type -> yate.v1.ApplyOutRequest
-	52, // 61: yate.v1.Yate.Seal:input_type -> yate.v1.SealRequest
-	54, // 62: yate.v1.Yate.Pause:input_type -> yate.v1.WorldRequest
-	54, // 63: yate.v1.Yate.Resume:input_type -> yate.v1.WorldRequest
-	54, // 64: yate.v1.Yate.Checkpoint:input_type -> yate.v1.WorldRequest
-	54, // 65: yate.v1.Yate.Reclaim:input_type -> yate.v1.WorldRequest
-	56, // 66: yate.v1.Yate.Capabilities:input_type -> yate.v1.CapabilitiesRequest
-	6,  // 67: yate.v1.Yate.Version:output_type -> yate.v1.VersionResponse
-	8,  // 68: yate.v1.Yate.Open:output_type -> yate.v1.OpenResponse
-	10, // 69: yate.v1.Yate.Probe:output_type -> yate.v1.ProbeResponse
-	12, // 70: yate.v1.Yate.Create:output_type -> yate.v1.CreateResponse
-	14, // 71: yate.v1.Yate.Destroy:output_type -> yate.v1.DestroyResponse
-	17, // 72: yate.v1.Yate.ReadFile:output_type -> yate.v1.ReadFileResponse
-	19, // 73: yate.v1.Yate.WriteFile:output_type -> yate.v1.WriteFileResponse
-	21, // 74: yate.v1.Yate.Append:output_type -> yate.v1.AppendResponse
-	23, // 75: yate.v1.Yate.ReadRange:output_type -> yate.v1.ReadRangeResponse
-	25, // 76: yate.v1.Yate.Stat:output_type -> yate.v1.StatResponse
-	25, // 77: yate.v1.Yate.Lstat:output_type -> yate.v1.StatResponse
-	27, // 78: yate.v1.Yate.ReadDir:output_type -> yate.v1.ReadDirResponse
-	29, // 79: yate.v1.Yate.Remove:output_type -> yate.v1.RemoveResponse
-	31, // 80: yate.v1.Yate.RemoveAll:output_type -> yate.v1.RemoveAllResponse
-	33, // 81: yate.v1.Yate.MkdirAll:output_type -> yate.v1.MkdirAllResponse
-	35, // 82: yate.v1.Yate.Move:output_type -> yate.v1.MoveResponse
-	37, // 83: yate.v1.Yate.Copy:output_type -> yate.v1.CopyResponse
-	40, // 84: yate.v1.Yate.Exec:output_type -> yate.v1.ExecServerFrame
-	42, // 85: yate.v1.Yate.Bootstrap:output_type -> yate.v1.BootstrapResponse
-	47, // 86: yate.v1.Yate.Capture:output_type -> yate.v1.CaptureResponse
-	49, // 87: yate.v1.Yate.DiffSinceBaseline:output_type -> yate.v1.DiffResponse
-	51, // 88: yate.v1.Yate.ApplyOut:output_type -> yate.v1.ApplyOutResponse
-	53, // 89: yate.v1.Yate.Seal:output_type -> yate.v1.SealResponse
-	55, // 90: yate.v1.Yate.Pause:output_type -> yate.v1.WorldResponse
-	55, // 91: yate.v1.Yate.Resume:output_type -> yate.v1.WorldResponse
-	55, // 92: yate.v1.Yate.Checkpoint:output_type -> yate.v1.WorldResponse
-	55, // 93: yate.v1.Yate.Reclaim:output_type -> yate.v1.WorldResponse
-	57, // 94: yate.v1.Yate.Capabilities:output_type -> yate.v1.CapabilitiesResponse
-	67, // [67:95] is the sub-list for method output_type
-	39, // [39:67] is the sub-list for method input_type
-	39, // [39:39] is the sub-list for extension type_name
-	39, // [39:39] is the sub-list for extension extendee
-	0,  // [0:39] is the sub-list for field type_name
+	1,  // 6: yate.v1.RotateRequest.auth:type_name -> yate.v1.Auth
+	1,  // 7: yate.v1.ReadFileRequest.auth:type_name -> yate.v1.Auth
+	1,  // 8: yate.v1.WriteFileRequest.auth:type_name -> yate.v1.Auth
+	1,  // 9: yate.v1.AppendRequest.auth:type_name -> yate.v1.Auth
+	1,  // 10: yate.v1.ReadRangeRequest.auth:type_name -> yate.v1.Auth
+	1,  // 11: yate.v1.StatRequest.auth:type_name -> yate.v1.Auth
+	17, // 12: yate.v1.StatResponse.info:type_name -> yate.v1.FileInfo
+	1,  // 13: yate.v1.ReadDirRequest.auth:type_name -> yate.v1.Auth
+	17, // 14: yate.v1.ReadDirResponse.entries:type_name -> yate.v1.FileInfo
+	1,  // 15: yate.v1.RemoveRequest.auth:type_name -> yate.v1.Auth
+	1,  // 16: yate.v1.RemoveAllRequest.auth:type_name -> yate.v1.Auth
+	1,  // 17: yate.v1.MkdirAllRequest.auth:type_name -> yate.v1.Auth
+	1,  // 18: yate.v1.MoveRequest.auth:type_name -> yate.v1.Auth
+	1,  // 19: yate.v1.CopyRequest.auth:type_name -> yate.v1.Auth
+	1,  // 20: yate.v1.ExecClientFrame.auth:type_name -> yate.v1.Auth
+	40, // 21: yate.v1.ExecClientFrame.start:type_name -> yate.v1.ExecSpec
+	1,  // 22: yate.v1.BootstrapChunk.auth:type_name -> yate.v1.Auth
+	0,  // 23: yate.v1.DeltaEntry.op:type_name -> yate.v1.DeltaEntry.Op
+	45, // 24: yate.v1.SealedDelta.base:type_name -> yate.v1.StateToken
+	45, // 25: yate.v1.SealedDelta.post:type_name -> yate.v1.StateToken
+	46, // 26: yate.v1.SealedDelta.entries:type_name -> yate.v1.DeltaEntry
+	1,  // 27: yate.v1.CaptureRequest.auth:type_name -> yate.v1.Auth
+	45, // 28: yate.v1.CaptureResponse.state:type_name -> yate.v1.StateToken
+	1,  // 29: yate.v1.DiffRequest.auth:type_name -> yate.v1.Auth
+	45, // 30: yate.v1.DiffRequest.state:type_name -> yate.v1.StateToken
+	47, // 31: yate.v1.DiffResponse.delta:type_name -> yate.v1.SealedDelta
+	1,  // 32: yate.v1.ApplyOutRequest.auth:type_name -> yate.v1.Auth
+	47, // 33: yate.v1.ApplyOutRequest.delta:type_name -> yate.v1.SealedDelta
+	1,  // 34: yate.v1.SealRequest.auth:type_name -> yate.v1.Auth
+	45, // 35: yate.v1.SealRequest.state:type_name -> yate.v1.StateToken
+	47, // 36: yate.v1.SealResponse.delta:type_name -> yate.v1.SealedDelta
+	1,  // 37: yate.v1.WorldRequest.auth:type_name -> yate.v1.Auth
+	4,  // 38: yate.v1.WorldResponse.world:type_name -> yate.v1.WorldHandle
+	1,  // 39: yate.v1.CapabilitiesRequest.auth:type_name -> yate.v1.Auth
+	5,  // 40: yate.v1.Yate.Version:input_type -> yate.v1.VersionRequest
+	7,  // 41: yate.v1.Yate.Open:input_type -> yate.v1.OpenRequest
+	9,  // 42: yate.v1.Yate.Probe:input_type -> yate.v1.ProbeRequest
+	11, // 43: yate.v1.Yate.Create:input_type -> yate.v1.CreateRequest
+	15, // 44: yate.v1.Yate.Rotate:input_type -> yate.v1.RotateRequest
+	13, // 45: yate.v1.Yate.Destroy:input_type -> yate.v1.DestroyRequest
+	18, // 46: yate.v1.Yate.ReadFile:input_type -> yate.v1.ReadFileRequest
+	20, // 47: yate.v1.Yate.WriteFile:input_type -> yate.v1.WriteFileRequest
+	22, // 48: yate.v1.Yate.Append:input_type -> yate.v1.AppendRequest
+	24, // 49: yate.v1.Yate.ReadRange:input_type -> yate.v1.ReadRangeRequest
+	26, // 50: yate.v1.Yate.Stat:input_type -> yate.v1.StatRequest
+	26, // 51: yate.v1.Yate.Lstat:input_type -> yate.v1.StatRequest
+	28, // 52: yate.v1.Yate.ReadDir:input_type -> yate.v1.ReadDirRequest
+	30, // 53: yate.v1.Yate.Remove:input_type -> yate.v1.RemoveRequest
+	32, // 54: yate.v1.Yate.RemoveAll:input_type -> yate.v1.RemoveAllRequest
+	34, // 55: yate.v1.Yate.MkdirAll:input_type -> yate.v1.MkdirAllRequest
+	36, // 56: yate.v1.Yate.Move:input_type -> yate.v1.MoveRequest
+	38, // 57: yate.v1.Yate.Copy:input_type -> yate.v1.CopyRequest
+	41, // 58: yate.v1.Yate.Exec:input_type -> yate.v1.ExecClientFrame
+	43, // 59: yate.v1.Yate.Bootstrap:input_type -> yate.v1.BootstrapChunk
+	48, // 60: yate.v1.Yate.Capture:input_type -> yate.v1.CaptureRequest
+	50, // 61: yate.v1.Yate.DiffSinceBaseline:input_type -> yate.v1.DiffRequest
+	52, // 62: yate.v1.Yate.ApplyOut:input_type -> yate.v1.ApplyOutRequest
+	54, // 63: yate.v1.Yate.Seal:input_type -> yate.v1.SealRequest
+	56, // 64: yate.v1.Yate.Pause:input_type -> yate.v1.WorldRequest
+	56, // 65: yate.v1.Yate.Resume:input_type -> yate.v1.WorldRequest
+	56, // 66: yate.v1.Yate.Checkpoint:input_type -> yate.v1.WorldRequest
+	56, // 67: yate.v1.Yate.Reclaim:input_type -> yate.v1.WorldRequest
+	58, // 68: yate.v1.Yate.Capabilities:input_type -> yate.v1.CapabilitiesRequest
+	6,  // 69: yate.v1.Yate.Version:output_type -> yate.v1.VersionResponse
+	8,  // 70: yate.v1.Yate.Open:output_type -> yate.v1.OpenResponse
+	10, // 71: yate.v1.Yate.Probe:output_type -> yate.v1.ProbeResponse
+	12, // 72: yate.v1.Yate.Create:output_type -> yate.v1.CreateResponse
+	16, // 73: yate.v1.Yate.Rotate:output_type -> yate.v1.RotateResponse
+	14, // 74: yate.v1.Yate.Destroy:output_type -> yate.v1.DestroyResponse
+	19, // 75: yate.v1.Yate.ReadFile:output_type -> yate.v1.ReadFileResponse
+	21, // 76: yate.v1.Yate.WriteFile:output_type -> yate.v1.WriteFileResponse
+	23, // 77: yate.v1.Yate.Append:output_type -> yate.v1.AppendResponse
+	25, // 78: yate.v1.Yate.ReadRange:output_type -> yate.v1.ReadRangeResponse
+	27, // 79: yate.v1.Yate.Stat:output_type -> yate.v1.StatResponse
+	27, // 80: yate.v1.Yate.Lstat:output_type -> yate.v1.StatResponse
+	29, // 81: yate.v1.Yate.ReadDir:output_type -> yate.v1.ReadDirResponse
+	31, // 82: yate.v1.Yate.Remove:output_type -> yate.v1.RemoveResponse
+	33, // 83: yate.v1.Yate.RemoveAll:output_type -> yate.v1.RemoveAllResponse
+	35, // 84: yate.v1.Yate.MkdirAll:output_type -> yate.v1.MkdirAllResponse
+	37, // 85: yate.v1.Yate.Move:output_type -> yate.v1.MoveResponse
+	39, // 86: yate.v1.Yate.Copy:output_type -> yate.v1.CopyResponse
+	42, // 87: yate.v1.Yate.Exec:output_type -> yate.v1.ExecServerFrame
+	44, // 88: yate.v1.Yate.Bootstrap:output_type -> yate.v1.BootstrapResponse
+	49, // 89: yate.v1.Yate.Capture:output_type -> yate.v1.CaptureResponse
+	51, // 90: yate.v1.Yate.DiffSinceBaseline:output_type -> yate.v1.DiffResponse
+	53, // 91: yate.v1.Yate.ApplyOut:output_type -> yate.v1.ApplyOutResponse
+	55, // 92: yate.v1.Yate.Seal:output_type -> yate.v1.SealResponse
+	57, // 93: yate.v1.Yate.Pause:output_type -> yate.v1.WorldResponse
+	57, // 94: yate.v1.Yate.Resume:output_type -> yate.v1.WorldResponse
+	57, // 95: yate.v1.Yate.Checkpoint:output_type -> yate.v1.WorldResponse
+	57, // 96: yate.v1.Yate.Reclaim:output_type -> yate.v1.WorldResponse
+	59, // 97: yate.v1.Yate.Capabilities:output_type -> yate.v1.CapabilitiesResponse
+	69, // [69:98] is the sub-list for method output_type
+	40, // [40:69] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_proto_yate_proto_init() }
@@ -3808,18 +3915,18 @@ func file_proto_yate_proto_init() {
 	if File_proto_yate_proto != nil {
 		return
 	}
-	file_proto_yate_proto_msgTypes[38].OneofWrappers = []any{
+	file_proto_yate_proto_msgTypes[40].OneofWrappers = []any{
 		(*ExecClientFrame_Auth)(nil),
 		(*ExecClientFrame_Start)(nil),
 		(*ExecClientFrame_Stdin)(nil),
 	}
-	file_proto_yate_proto_msgTypes[39].OneofWrappers = []any{
+	file_proto_yate_proto_msgTypes[41].OneofWrappers = []any{
 		(*ExecServerFrame_Stdout)(nil),
 		(*ExecServerFrame_Stderr)(nil),
 		(*ExecServerFrame_ExitCode)(nil),
 		(*ExecServerFrame_Error)(nil),
 	}
-	file_proto_yate_proto_msgTypes[40].OneofWrappers = []any{
+	file_proto_yate_proto_msgTypes[42].OneofWrappers = []any{
 		(*BootstrapChunk_Auth)(nil),
 		(*BootstrapChunk_Data)(nil),
 	}
@@ -3829,7 +3936,7 @@ func file_proto_yate_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_yate_proto_rawDesc), len(file_proto_yate_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   57,
+			NumMessages:   59,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

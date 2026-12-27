@@ -23,6 +23,7 @@ const (
 	Yate_Open_FullMethodName              = "/yate.v1.Yate/Open"
 	Yate_Probe_FullMethodName             = "/yate.v1.Yate/Probe"
 	Yate_Create_FullMethodName            = "/yate.v1.Yate/Create"
+	Yate_Rotate_FullMethodName            = "/yate.v1.Yate/Rotate"
 	Yate_Destroy_FullMethodName           = "/yate.v1.Yate/Destroy"
 	Yate_ReadFile_FullMethodName          = "/yate.v1.Yate/ReadFile"
 	Yate_WriteFile_FullMethodName         = "/yate.v1.Yate/WriteFile"
@@ -62,6 +63,7 @@ type YateClient interface {
 	Open(ctx context.Context, in *OpenRequest, opts ...grpc.CallOption) (*OpenResponse, error)
 	Probe(ctx context.Context, in *ProbeRequest, opts ...grpc.CallOption) (*ProbeResponse, error)
 	Create(ctx context.Context, in *CreateRequest, opts ...grpc.CallOption) (*CreateResponse, error)
+	Rotate(ctx context.Context, in *RotateRequest, opts ...grpc.CallOption) (*RotateResponse, error)
 	Destroy(ctx context.Context, in *DestroyRequest, opts ...grpc.CallOption) (*DestroyResponse, error)
 	// Files (all paths are POSIX and absolute inside the workspace root)
 	ReadFile(ctx context.Context, in *ReadFileRequest, opts ...grpc.CallOption) (*ReadFileResponse, error)
@@ -134,6 +136,16 @@ func (c *yateClient) Create(ctx context.Context, in *CreateRequest, opts ...grpc
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateResponse)
 	err := c.cc.Invoke(ctx, Yate_Create_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *yateClient) Rotate(ctx context.Context, in *RotateRequest, opts ...grpc.CallOption) (*RotateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RotateResponse)
+	err := c.cc.Invoke(ctx, Yate_Rotate_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -399,6 +411,7 @@ type YateServer interface {
 	Open(context.Context, *OpenRequest) (*OpenResponse, error)
 	Probe(context.Context, *ProbeRequest) (*ProbeResponse, error)
 	Create(context.Context, *CreateRequest) (*CreateResponse, error)
+	Rotate(context.Context, *RotateRequest) (*RotateResponse, error)
 	Destroy(context.Context, *DestroyRequest) (*DestroyResponse, error)
 	// Files (all paths are POSIX and absolute inside the workspace root)
 	ReadFile(context.Context, *ReadFileRequest) (*ReadFileResponse, error)
@@ -448,6 +461,9 @@ func (UnimplementedYateServer) Probe(context.Context, *ProbeRequest) (*ProbeResp
 }
 func (UnimplementedYateServer) Create(context.Context, *CreateRequest) (*CreateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Create not implemented")
+}
+func (UnimplementedYateServer) Rotate(context.Context, *RotateRequest) (*RotateResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Rotate not implemented")
 }
 func (UnimplementedYateServer) Destroy(context.Context, *DestroyRequest) (*DestroyResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Destroy not implemented")
@@ -610,6 +626,24 @@ func _Yate_Create_Handler(srv interface{}, ctx context.Context, dec func(interfa
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(YateServer).Create(ctx, req.(*CreateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Yate_Rotate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RotateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(YateServer).Rotate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Yate_Rotate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(YateServer).Rotate(ctx, req.(*RotateRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1046,6 +1080,10 @@ var Yate_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Create",
 			Handler:    _Yate_Create_Handler,
+		},
+		{
+			MethodName: "Rotate",
+			Handler:    _Yate_Rotate_Handler,
 		},
 		{
 			MethodName: "Destroy",

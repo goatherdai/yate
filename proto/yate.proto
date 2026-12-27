@@ -13,6 +13,7 @@ service Yate {
   rpc Open(OpenRequest) returns (OpenResponse);
   rpc Probe(ProbeRequest) returns (ProbeResponse);
   rpc Create(CreateRequest) returns (CreateResponse);
+  rpc Rotate(RotateRequest) returns (RotateResponse);
   rpc Destroy(DestroyRequest) returns (DestroyResponse);
 
   // Files (all paths are POSIX and absolute inside the workspace root)
@@ -133,6 +134,15 @@ message DestroyRequest {
 }
 
 message DestroyResponse {}
+
+message RotateRequest {
+  Auth auth = 1;
+}
+
+message RotateResponse {
+  string capability_token = 1;
+  int64 expires_at_unix = 2;
+}
 
 message FileInfo {
   string name = 1;

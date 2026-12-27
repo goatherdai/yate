@@ -16,7 +16,7 @@ import (
 const ProtocolVersion = "yate.v1"
 
 // ServiceVersion is the implementation version reported by Version/Probe.
-const ServiceVersion = "0.1.0"
+const ServiceVersion = "0.2.0"
 
 // EnforcementEvidence is the honest containment claim for every remote world.
 // A yate never claims syscall-deny parity with a host paddock.
@@ -39,6 +39,7 @@ var methodGroups = map[string]Group{
 	Yate_Probe_FullMethodName:             GroupSession,
 	Yate_Create_FullMethodName:            GroupSession,
 	Yate_Destroy_FullMethodName:           GroupSession,
+	Yate_Rotate_FullMethodName:            GroupSession,
 	Yate_ReadFile_FullMethodName:          GroupFiles,
 	Yate_WriteFile_FullMethodName:         GroupFiles,
 	Yate_Append_FullMethodName:            GroupFiles,
