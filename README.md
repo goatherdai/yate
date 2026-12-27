@@ -76,5 +76,62 @@ decides which `Workspace` operations may reach a croft. See
 
 ## Status
 
-**Design phase.** No code yet. Start with [docs/architecture.md](docs/architecture.md),
+**Phases 0 and 1 implemented.** Phase 0 (`grant` schema/hashing and the frozen
+`proto` gRPC contract with its method allowlist) and Phase 1 (the in-memory
+`server` fake, the platform-neutral `client`, the Linux croft driver, and the
+`yate serve` / `yate doctor` commands) are in place.
+
+Authentication, mTLS, capability-token hardening, and `openat2` symlink guards
+are Phase 2 work — the Phase 1 server currently binds plaintext gRPC on loopback
+only (`CheckListenAddress` refuses non-loopback binds, and `yate serve` fails
+closed off Linux). `croft` and `goatherd-runtime` are unchanged.
+
+Start with [docs/architecture.md](docs/architecture.md),
 [docs/threat-model.md](docs/threat-model.md), and [docs/plan.md](docs/plan.md).
+
+## Development
+
+```bash
+go test ./...
+go vet ./...
+```
+
+`grant`, `proto`, `client`, and the fake-backed `server` tests run on any OS.
+
+### Live tests in Colima (containerd runtime)
+
+Shaped workspaces require an image with util-linux `setpriv` (busybox `setpriv`
+in alpine lacks `--bounding-set`, and croft's capability-drop preflight refuses
+it). yaah's `yaah-workspace` recipe (`golang:bookworm` + `ripgrep`) works:
+
+```bash
+# Build once in Colima and import into a yate namespace.
+colima ssh -- sh -c '
+  sudo nerdctl build -t docker.io/library/yaah-workspace:latest .
+'
+colima ssh -- sh -c '
+  sudo ctr -n default images export /tmp/ws.tar docker.io/library/yaah-workspace:latest &&
+  sudo ctr -n yate images import /tmp/ws.tar
+'
+```
+
+In-VM driver test (`server/croft_live_test.go`):
+
+```bash
+GOOS=linux GOARCH=arm64 go test -tags livecroft -c -o server-live.test ./server
+# Copy server-live.test into the VM, then run as root:
+sudo YATE_LIVE_DIGEST=sha256:... /tmp/server-live.test -test.run TestCroftLiveWorkspace -v
+```
+
+From macOS over an SSH tunnel (no containerd socket on the host):
+
+```bash
+# Inside the VM:
+sudo yate serve --address 127.0.0.1:19248 \
+  --image docker.io/library/yaah-workspace:latest --image-digest sha256:...
+# On the host:
+colima ssh -- -L 19248:127.0.0.1:19248 -N &
+go run ./cmd/yate doctor --address 127.0.0.1:19248 --image-digest sha256:...
+YATE_ENDPOINT=127.0.0.1:19248 YATE_IMAGE_DIGEST=sha256:... \
+  go test -tags livehost ./client -run TestLiveHostWorkspace -v
+```
