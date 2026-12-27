@@ -1,0 +1,17 @@
+# Binaries and build output
+/yate
+*.exe
+*.dll
+*.so
+*.dylib
+dist/
+
+# Local runtime state
+.yate/
+.yaah/
+.scratch/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
