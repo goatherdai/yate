@@ -183,6 +183,25 @@ func (c *Client) currentAuth() (*yateproto.Auth, error) {
 	}, nil
 }
 
+// Rotate rotates the session capability token. The old token is invalidated
+// immediately on the server; subsequent calls use the new token.
+func (c *Client) Rotate(ctx context.Context) error {
+	a, err := c.currentAuth()
+	if err != nil {
+		return err
+	}
+	resp, err := c.rpc.Rotate(ctx, &yateproto.RotateRequest{Auth: a})
+	if err != nil {
+		return mapErr(err)
+	}
+	c.mu.Lock()
+	if c.auth != nil {
+		c.auth.Token = resp.CapabilityToken
+	}
+	c.mu.Unlock()
+	return nil
+}
+
 // Create provisions the remote workspace container.
 func (c *Client) Create(ctx context.Context) error {
 	a, err := c.currentAuth()

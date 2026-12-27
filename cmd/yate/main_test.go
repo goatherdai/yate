@@ -17,14 +17,20 @@ func TestServePlatformGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = lis.Close()
-	err = runServePlatform("127.0.0.1:0", "fake", "", "sha256:fake", "", "")
+	err = runServePlatform(serveOptions{address: "127.0.0.1:0", driverKind: "fake", insecureLoopback: true})
 	if runtime.GOOS != "linux" && err == nil {
 		t.Fatal("runServePlatform should fail closed on non-Linux")
 	}
 }
 
-func TestRunServeRefusesNonLoopback(t *testing.T) {
-	err := runServe([]string{"--address", "0.0.0.0:0", "--driver", "fake"})
+func TestRunServeRefusesNonLoopbackAndUnauthenticated(t *testing.T) {
+	// Without any peer auth mechanism, serve refuses outright.
+	err := runServe([]string{"--address", "127.0.0.1:0", "--driver", "fake"})
+	if err == nil || !strings.Contains(err.Error(), "without peer authentication") {
+		t.Fatalf("expected peer-auth refusal, got %v", err)
+	}
+	// Even with explicit insecure loopback dev mode, non-loopback bind is refused.
+	err = runServe([]string{"--address", "0.0.0.0:0", "--driver", "fake", "--insecure-loopback"})
 	if err == nil || !strings.Contains(err.Error(), "refusing non-loopback") {
 		t.Fatalf("expected non-loopback refusal, got %v", err)
 	}

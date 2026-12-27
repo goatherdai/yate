@@ -76,15 +76,40 @@ decides which `Workspace` operations may reach a croft. See
 
 ## Status
 
-**Phases 0 and 1 implemented.** Phase 0 (`grant` schema/hashing and the frozen
-`proto` gRPC contract with its method allowlist) and Phase 1 (the in-memory
-`server` fake, the platform-neutral `client`, the Linux croft driver, and the
-`yate serve` / `yate doctor` commands) are in place.
+**Phases 0, 1, and 2 implemented.**
 
-Authentication, mTLS, capability-token hardening, and `openat2` symlink guards
-are Phase 2 work — the Phase 1 server currently binds plaintext gRPC on loopback
-only (`CheckListenAddress` refuses non-loopback binds, and `yate serve` fails
-closed off Linux). `croft` and `goatherd-runtime` are unchanged.
+- **Phase 0:** `grant` schema/hashing and the frozen `proto` gRPC contract with
+  its method allowlist (`Rotate` added in Phase 2 as an additive RPC).
+- **Phase 1:** in-memory `server` fake, platform-neutral `client`, Linux croft
+  driver, and `yate serve` / `yate doctor`.
+- **Phase 2 (security):**
+  - **Peer authentication:** mTLS (client certificates required and verified
+    against `--client-ca`) or Unix domain sockets with `SO_PEERCRED` peer
+    binding. Plaintext loopback requires an explicit `--insecure-loopback` dev
+    flag, and `CheckListenAddress` refuses non-loopback binds in all modes.
+  - **Capability tokens:** 256-bit random tokens bound to `(peer identity,
+    session_id, grant_hash)`. Peer identity is the client leaf certificate's
+    SHA-256 fingerprint (mTLS) or `uid:<uid>` (Unix socket). `Rotate` issues a
+    new token and invalidates the old one immediately. `Destroy`, TTL expiry, or
+    revocation kills in-flight exec streams and destroys the container.
+  - **Containment (`server/guard_linux.go`):** container file operations run
+    through `openat2(RESOLVE_BENEATH)` on `/proc/<pid>/root/<workspace>` inside
+    the container's mount namespace. Symlinks or `..` cannot escape the
+    workspace root and cannot be raced by guest symlink swaps; a missing
+    `openat2` syscall fails closed. Cross-writable-root `Move` handles croft's
+    separate bind mounts (`EXDEV` copy+unlink fallback).
+  - **OCI lowering (`server/oci.go`):** single-source-of-truth grant →
+    `croftadapter.Config` + canonical OCI containment profile, plus
+    `VerifyOCISpec` checking read-only rootfs, mounts, namespaces, capabilities,
+    seccomp, `NoNewPrivileges` and cgroup limits.
+  - **Exec and audit (`server/exec.go`, `server/audit.go`):** stream size caps,
+    VM-local FIFO helpers that never live under host-mounted directories
+    (`/Users`, `/mnt`, ...), and an append-only JSONL effect log recording grant,
+    image, command and state digests without logging capability tokens.
+
+`Exec` output is still delivered in one batch from croft's buffered `Exec`
+(primitive live FIFO output streaming is future work); the gRPC protocol is
+streaming end-to-end. `croft` and `goatherd-runtime` are unchanged.
 
 Start with [docs/architecture.md](docs/architecture.md),
 [docs/threat-model.md](docs/threat-model.md), and [docs/plan.md](docs/plan.md).
@@ -123,15 +148,28 @@ GOOS=linux GOARCH=arm64 go test -tags livecroft -c -o server-live.test ./server
 sudo YATE_LIVE_DIGEST=sha256:... /tmp/server-live.test -test.run TestCroftLiveWorkspace -v
 ```
 
-From macOS over an SSH tunnel (no containerd socket on the host):
+From macOS over an SSH tunnel (no containerd socket on the host). Choose one
+peer-authenticated transport inside the VM:
 
 ```bash
-# Inside the VM:
-sudo yate serve --address 127.0.0.1:19248 \
+# Option A: Unix socket with SO_PEERCRED UID binding (VM-local clients):
+sudo yate serve --unix-socket /run/yate/yate.sock --driver fake
+sudo yate doctor --unix-socket /run/yate/yate.sock
+
+# Option B: mTLS over loopback + SSH tunnel:
+sudo yate serve --address 127.0.0.1:19249 \
+  --tls-cert /tmp/server.pem --tls-key /tmp/server.key --client-ca /tmp/ca.pem \
   --image docker.io/library/yaah-workspace:latest --image-digest sha256:...
 # On the host:
-colima ssh -- -L 19248:127.0.0.1:19248 -N &
-go run ./cmd/yate doctor --address 127.0.0.1:19248 --image-digest sha256:...
+colima ssh -- -L 19249:127.0.0.1:19249 -N &
+go run ./cmd/yate doctor --address 127.0.0.1:19249 \
+  --ca-cert ca.pem --cert client.pem --key client.key --image-digest sha256:...
+
+# Option C (local dev ONLY): --insecure-loopback on 127.0.0.1 with plaintext
+# gRPC. Never forwards the containerd socket, but tokens are not peer-bound
+# to a certificate on plaintext TCP:
+sudo yate serve --insecure-loopback --address 127.0.0.1:19248 \
+  --image docker.io/library/yaah-workspace:latest --image-digest sha256:...
 YATE_ENDPOINT=127.0.0.1:19248 YATE_IMAGE_DIGEST=sha256:... \
   go test -tags livehost ./client -run TestLiveHostWorkspace -v
 ```

@@ -2,6 +2,6 @@
 
 package main
 
-func runServePlatform(address, driverKind, image, imageDigest, containerdAddress, namespace string) error {
+func runServePlatform(o serveOptions) error {
 	return errServeLinuxOnly
 }
