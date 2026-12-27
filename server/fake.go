@@ -533,6 +533,16 @@ func (s *fakeSession) Exec(ctx context.Context, spec ExecSpec, stdin <-chan []by
 		}
 	case script == "pwd":
 		_ = emit([]byte(spec.Cwd+"\n"), nil)
+	case strings.HasPrefix(script, "sleep "):
+		d := time.Second
+		if s, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimPrefix(script, "sleep ")), 64); err == nil {
+			d = time.Duration(s * float64(time.Second))
+		}
+		select {
+		case <-time.After(d):
+		case <-ctx.Done():
+			return -1, ctx.Err()
+		}
 	case strings.HasPrefix(script, "echo ") && strings.Contains(script, ">&2"):
 		msg := strings.TrimSuffix(strings.TrimPrefix(script, "echo "), ">&2")
 		_ = emit(nil, []byte(strings.Trim(msg, "\"'")+"\n"))
