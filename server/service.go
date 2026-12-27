@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -21,9 +20,7 @@ import (
 )
 
 const (
-	maxAuthFrames     = 1
 	maxBootstrapBytes = 64 << 20
-	maxExecChunkBytes = 1 << 20
 )
 
 // Service is the gRPC implementation of the closed yate contract. It is
@@ -37,6 +34,8 @@ type Service struct {
 	sessions    map[string]*activeSession
 	now         func() time.Time
 	maxSessions int
+	execs       *activeExecRegistry
+	audit       AuditLogger
 }
 
 type activeSession struct {
@@ -47,6 +46,8 @@ type activeSession struct {
 	session    Session
 	expiresAt  time.Time
 	worldState WorldState
+	peerID     string
+	peerPID    int32
 }
 
 // NewService wires a Driver into the service with safe defaults.
@@ -56,14 +57,39 @@ func NewService(d Driver) *Service {
 		sessions:    map[string]*activeSession{},
 		now:         time.Now,
 		maxSessions: 64,
+		execs:       newActiveExecRegistry(),
 	}
 }
 
 // SetClock replaces the clock used for TTL checks (tests).
 func (s *Service) SetClock(now func() time.Time) { s.now = now }
 
-// SetMaxSessions bounds concurrent sessions (Phase 5 sweeper will also use it).
+// SetMaxSessions bounds concurrent sessions.
 func (s *Service) SetMaxSessions(n int) { s.maxSessions = n }
+
+// SetAuditLogger attaches an effect logger. Nil disables audit logging.
+func (s *Service) SetAuditLogger(l AuditLogger) { s.audit = l }
+
+func (s *Service) auditEvent(ctx context.Context, method string, e *activeSession, cmdHash, stateDigest string, exitCode int, outcome, detail string) {
+	if s.audit == nil {
+		return
+	}
+	ev := AuditEvent{
+		Method:      method,
+		CommandHash: cmdHash,
+		StateDigest: stateDigest,
+		ExitCode:    exitCode,
+		Outcome:     outcome,
+		Detail:      detail,
+	}
+	if e != nil {
+		ev.SessionID = e.id
+		ev.GrantHash = e.grantHash
+		ev.ImageDigest = e.grant.ImageDigest
+	}
+	ev.PeerPID = peerPID(ctx)
+	s.audit.Record(ev)
+}
 
 func (s *Service) Version(context.Context, *yateproto.VersionRequest) (*yateproto.VersionResponse, error) {
 	return &yateproto.VersionResponse{
@@ -100,11 +126,15 @@ func (s *Service) Open(ctx context.Context, req *yateproto.OpenRequest) (*yatepr
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, fmt.Sprintf("invalid grant: %v", err))
 	}
+	pid, err := peerIdentity(ctx)
+	if err != nil {
+		return nil, err
+	}
 	sessionID, err := randomHex(16)
 	if err != nil {
 		return nil, status.Error(codes.Internal, "generate session id")
 	}
-	token, err := randomToken(32)
+	token, err := randomToken(32) // 256-bit capability token
 	if err != nil {
 		return nil, status.Error(codes.Internal, "generate capability token")
 	}
@@ -129,10 +159,14 @@ func (s *Service) Open(ctx context.Context, req *yateproto.OpenRequest) (*yatepr
 		session:    session,
 		expiresAt:  expiresAt,
 		worldState: WorldActive,
+		peerID:     pid,
+		peerPID:    peerPID(ctx),
 	}
 	s.mu.Lock()
 	s.sessions[sessionID] = entry
 	s.mu.Unlock()
+
+	s.auditEvent(ctx, "Open", entry, "", "", -1, "ok", "")
 
 	return &yateproto.OpenResponse{
 		SessionId:       sessionID,
@@ -149,25 +183,42 @@ func (s *Service) Open(ctx context.Context, req *yateproto.OpenRequest) (*yatepr
 	}, nil
 }
 
-func (s *Service) authenticate(a *yateproto.Auth) (*activeSession, error) {
+func (s *Service) authenticate(ctx context.Context, a *yateproto.Auth) (*activeSession, error) {
 	if err := a.RequireAuth(); err != nil {
 		return nil, err
 	}
+	pid, err := peerIdentity(ctx)
+	if err != nil {
+		return nil, err
+	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	entry, ok := s.sessions[a.SessionId]
+	if ok && !s.now().Before(entry.expiresAt) {
+		delete(s.sessions, a.SessionId)
+		s.mu.Unlock()
+		s.execs.cancelSession(a.SessionId)
+		go func(sess Session) {
+			c, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			_ = sess.Destroy(c)
+		}(entry.session)
+		return nil, status.Error(codes.Unauthenticated, "session expired")
+	}
+	s.mu.Unlock()
+
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "unknown or revoked session")
 	}
-	if subtle.ConstantTimeCompare([]byte(entry.token), []byte(a.Token)) != 1 {
+	if !constantTimeEqual(entry.token, a.Token) {
 		return nil, status.Error(codes.Unauthenticated, "invalid capability token")
 	}
-	if subtle.ConstantTimeCompare([]byte(entry.grantHash), []byte(a.GrantHash)) != 1 {
+	if !constantTimeEqual(entry.grantHash, a.GrantHash) {
+		s.auditEvent(ctx, "Auth", entry, "", "", -1, "denied", "grant hash mismatch")
 		return nil, status.Error(codes.PermissionDenied, "grant hash mismatch")
 	}
-	if !s.now().Before(entry.expiresAt) {
-		delete(s.sessions, a.SessionId)
-		return nil, status.Error(codes.Unauthenticated, "session expired")
+	if !constantTimeEqual(entry.peerID, pid) {
+		s.auditEvent(ctx, "Auth", entry, "", "", -1, "denied", "peer identity mismatch")
+		return nil, status.Error(codes.Unauthenticated, "token not valid for this peer identity")
 	}
 	return entry, nil
 }
@@ -176,10 +227,13 @@ func (s *Service) revoke(sessionID string) {
 	s.mu.Lock()
 	delete(s.sessions, sessionID)
 	s.mu.Unlock()
+	// Revocation kills in-flight exec streams immediately.
+	s.execs.cancelSession(sessionID)
 }
 
-// guardRead enforces containment on a read path. It is lexical; phase 2 adds
-// symlink-safe resolution inside the real driver's guard.
+// guardRead enforces containment on a read path. It is lexical; the Linux
+// croft session additionally resolves all file operations with
+// openat2(RESOLVE_BENEATH) inside the container's mount namespace.
 func (s *Service) guardRead(e *activeSession, p string) (string, error) {
 	clean, err := cleanWorkspacePath(e.grant.Root, p)
 	if err != nil {
@@ -194,7 +248,6 @@ func (s *Service) guardRead(e *activeSession, p string) (string, error) {
 	return clean, nil
 }
 
-// guardWrite enforces writable roots and deny patterns in addition to the root.
 func (s *Service) guardWrite(e *activeSession, p string) (string, error) {
 	clean, err := s.guardRead(e, p)
 	if err != nil {
@@ -233,18 +286,19 @@ func underRoot(root, p string) bool {
 }
 
 func (s *Service) Create(ctx context.Context, req *yateproto.CreateRequest) (*yateproto.CreateResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
 	if err := e.session.Create(ctx); err != nil {
 		return nil, toStatus(err, codes.Internal)
 	}
+	s.auditEvent(ctx, "Create", e, "", "", -1, "ok", "")
 	return &yateproto.CreateResponse{Workdir: e.grant.Root}, nil
 }
 
 func (s *Service) Destroy(ctx context.Context, req *yateproto.DestroyRequest) (*yateproto.DestroyResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -252,16 +306,39 @@ func (s *Service) Destroy(ctx context.Context, req *yateproto.DestroyRequest) (*
 	if err := e.session.Destroy(ctx); err != nil {
 		return nil, toStatus(err, codes.Internal)
 	}
+	s.auditEvent(ctx, "Destroy", e, "", "", -1, "ok", "")
 	return &yateproto.DestroyResponse{}, nil
 }
 
+func (s *Service) Rotate(ctx context.Context, req *yateproto.RotateRequest) (*yateproto.RotateResponse, error) {
+	e, err := s.authenticate(ctx, req.GetAuth())
+	if err != nil {
+		return nil, err
+	}
+	token, err := randomToken(32)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "generate token")
+	}
+	s.mu.Lock()
+	if _, still := s.sessions[e.id]; !still {
+		s.mu.Unlock()
+		return nil, status.Error(codes.Unauthenticated, "session revoked during rotation")
+	}
+	e.token = token
+	exp := e.expiresAt
+	s.mu.Unlock()
+	s.auditEvent(ctx, "Rotate", e, "", "", -1, "ok", "")
+	return &yateproto.RotateResponse{CapabilityToken: token, ExpiresAtUnix: exp.Unix()}, nil
+}
+
 func (s *Service) ReadFile(ctx context.Context, req *yateproto.ReadFileRequest) (*yateproto.ReadFileResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
 	p, err := s.guardRead(e, req.GetPath())
 	if err != nil {
+		s.auditEvent(ctx, "ReadFile", e, "", "", -1, "denied", "path outside root")
 		return nil, err
 	}
 	data, err := e.session.ReadFile(ctx, p)
@@ -275,12 +352,13 @@ func (s *Service) ReadFile(ctx context.Context, req *yateproto.ReadFileRequest) 
 }
 
 func (s *Service) WriteFile(ctx context.Context, req *yateproto.WriteFileRequest) (*yateproto.WriteFileResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
 	p, err := s.guardWrite(e, req.GetPath())
 	if err != nil {
+		s.auditEvent(ctx, "WriteFile", e, "", "", -1, "denied", "path denied by grant")
 		return nil, err
 	}
 	if err := checkDataCap(e, int64(len(req.Data))); err != nil {
@@ -293,7 +371,7 @@ func (s *Service) WriteFile(ctx context.Context, req *yateproto.WriteFileRequest
 }
 
 func (s *Service) Append(ctx context.Context, req *yateproto.AppendRequest) (*yateproto.AppendResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -311,7 +389,7 @@ func (s *Service) Append(ctx context.Context, req *yateproto.AppendRequest) (*ya
 }
 
 func (s *Service) ReadRange(ctx context.Context, req *yateproto.ReadRangeRequest) (*yateproto.ReadRangeResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -333,7 +411,7 @@ func (s *Service) ReadRange(ctx context.Context, req *yateproto.ReadRangeRequest
 }
 
 func (s *Service) Stat(ctx context.Context, req *yateproto.StatRequest) (*yateproto.StatResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -349,7 +427,7 @@ func (s *Service) Stat(ctx context.Context, req *yateproto.StatRequest) (*yatepr
 }
 
 func (s *Service) Lstat(ctx context.Context, req *yateproto.StatRequest) (*yateproto.StatResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -365,7 +443,7 @@ func (s *Service) Lstat(ctx context.Context, req *yateproto.StatRequest) (*yatep
 }
 
 func (s *Service) ReadDir(ctx context.Context, req *yateproto.ReadDirRequest) (*yateproto.ReadDirResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -385,7 +463,7 @@ func (s *Service) ReadDir(ctx context.Context, req *yateproto.ReadDirRequest) (*
 }
 
 func (s *Service) Remove(ctx context.Context, req *yateproto.RemoveRequest) (*yateproto.RemoveResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -400,7 +478,7 @@ func (s *Service) Remove(ctx context.Context, req *yateproto.RemoveRequest) (*ya
 }
 
 func (s *Service) RemoveAll(ctx context.Context, req *yateproto.RemoveAllRequest) (*yateproto.RemoveAllResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -418,7 +496,7 @@ func (s *Service) RemoveAll(ctx context.Context, req *yateproto.RemoveAllRequest
 }
 
 func (s *Service) MkdirAll(ctx context.Context, req *yateproto.MkdirAllRequest) (*yateproto.MkdirAllResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -433,7 +511,7 @@ func (s *Service) MkdirAll(ctx context.Context, req *yateproto.MkdirAllRequest) 
 }
 
 func (s *Service) Move(ctx context.Context, req *yateproto.MoveRequest) (*yateproto.MoveResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -452,7 +530,7 @@ func (s *Service) Move(ctx context.Context, req *yateproto.MoveRequest) (*yatepr
 }
 
 func (s *Service) Copy(ctx context.Context, req *yateproto.CopyRequest) (*yateproto.CopyResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -481,7 +559,7 @@ func checkDataCap(e *activeSession, n int64) error {
 }
 
 func (s *Service) Capture(ctx context.Context, req *yateproto.CaptureRequest) (*yateproto.CaptureResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -489,11 +567,12 @@ func (s *Service) Capture(ctx context.Context, req *yateproto.CaptureRequest) (*
 	if err != nil {
 		return nil, toStatus(err, codes.Internal)
 	}
+	s.auditEvent(ctx, "Capture", e, "", st.Digest, -1, "ok", "")
 	return &yateproto.CaptureResponse{State: stateTokenToProto(st)}, nil
 }
 
 func (s *Service) DiffSinceBaseline(ctx context.Context, req *yateproto.DiffRequest) (*yateproto.DiffResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -509,7 +588,7 @@ func (s *Service) DiffSinceBaseline(ctx context.Context, req *yateproto.DiffRequ
 }
 
 func (s *Service) ApplyOut(ctx context.Context, req *yateproto.ApplyOutRequest) (*yateproto.ApplyOutResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -518,11 +597,12 @@ func (s *Service) ApplyOut(ctx context.Context, req *yateproto.ApplyOutRequest) 
 	if err != nil {
 		return nil, toStatus(err, codes.Internal)
 	}
+	s.auditEvent(ctx, "ApplyOut", e, "", delta.Digest, -1, "ok", fmt.Sprintf("allowed=%d denied=%d", len(res.Allowed), len(res.Denied)))
 	return &yateproto.ApplyOutResponse{Allowed: res.Allowed, Denied: res.Denied}, nil
 }
 
 func (s *Service) Seal(ctx context.Context, req *yateproto.SealRequest) (*yateproto.SealResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -530,6 +610,7 @@ func (s *Service) Seal(ctx context.Context, req *yateproto.SealRequest) (*yatepr
 	if err != nil {
 		return nil, toStatus(err, codes.Internal)
 	}
+	s.auditEvent(ctx, "Seal", e, "", delta.Digest, -1, "ok", "")
 	return &yateproto.SealResponse{Delta: deltaToProto(delta)}, nil
 }
 
@@ -582,7 +663,7 @@ func (s *Service) worldOp(
 	req *yateproto.WorldRequest,
 	op func(Session, context.Context) (WorldInfo, error),
 ) (*yateproto.WorldResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -598,7 +679,7 @@ func (s *Service) worldOp(
 }
 
 func (s *Service) Capabilities(ctx context.Context, req *yateproto.CapabilitiesRequest) (*yateproto.CapabilitiesResponse, error) {
-	e, err := s.authenticate(req.GetAuth())
+	e, err := s.authenticate(ctx, req.GetAuth())
 	if err != nil {
 		return nil, err
 	}
@@ -623,131 +704,7 @@ func (s *Service) Capabilities(ctx context.Context, req *yateproto.CapabilitiesR
 }
 
 func (s *Service) Exec(stream yateproto.Yate_ExecServer) error {
-	first, err := stream.Recv()
-	if err != nil {
-		return err
-	}
-	e, err := s.authenticate(first.GetAuth())
-	if err != nil {
-		return err
-	}
-	second, err := stream.Recv()
-	if err != nil {
-		return err
-	}
-	start := second.GetStart()
-	if start == nil {
-		return status.Error(codes.InvalidArgument, "second Exec frame must carry ExecSpec")
-	}
-	if start.Command != "sh" || len(start.Args) == 0 || start.Args[0] != "-c" {
-		return status.Error(codes.InvalidArgument, "shell is fixed to (sh, -c)")
-	}
-	cwd := start.Cwd
-	if cwd == "" {
-		cwd = e.grant.Root
-	}
-	if _, err := s.guardRead(e, cwd); err != nil {
-		return err
-	}
-	timeout := time.Duration(start.TimeoutNanos)
-	if timeout <= 0 || (e.grant.Limits.MaxExecSeconds > 0 && timeout > time.Duration(e.grant.Limits.MaxExecSeconds)*time.Second) {
-		timeout = time.Duration(e.grant.Limits.MaxExecSeconds) * time.Second
-	}
-	ctx := stream.Context()
-	var cancel context.CancelFunc
-	if timeout > 0 {
-		ctx, cancel = context.WithTimeout(ctx, timeout)
-		defer cancel()
-	}
-
-	spec := ExecSpec{
-		Command:         start.Command,
-		Args:            append([]string(nil), start.Args...),
-		Cwd:             cwd,
-		SeparateStreams: start.SeparateStreams,
-		Timeout:         timeout,
-	}
-	stdin := make(chan []byte, 8)
-	out := make(chan ExecFrame, 16)
-	recvErr := make(chan error, 1)
-	go func() {
-		defer close(stdin)
-		for {
-			f, err := stream.Recv()
-			if errors.Is(err, io.EOF) {
-				recvErr <- nil
-				return
-			}
-			if err != nil {
-				recvErr <- err
-				return
-			}
-			chunk := f.GetStdin()
-			if len(chunk) == 0 {
-				continue
-			}
-			if len(chunk) > maxExecChunkBytes {
-				recvErr <- status.Error(codes.ResourceExhausted, "stdin chunk exceeds cap")
-				return
-			}
-			select {
-			case stdin <- chunk:
-			case <-ctx.Done():
-				recvErr <- ctx.Err()
-				return
-			}
-		}
-	}()
-
-	exitCode := -1
-	execErr := make(chan error, 1)
-	go func() {
-		code, err := e.session.Exec(ctx, spec, stdin, out)
-		exitCode = code
-		close(out)
-		execErr <- err
-	}()
-
-	capBytes := e.grant.Limits.MaxOutputBytes
-	var sentBytes int64
-	var sendErr error
-loop:
-	for frame := range out {
-		n := int64(len(frame.Stdout) + len(frame.Stderr))
-		if capBytes > 0 && sentBytes+n > capBytes {
-			if cancel != nil {
-				cancel()
-			}
-			sendErr = status.Errorf(codes.ResourceExhausted, "exec output exceeds grant max_output_bytes %d", capBytes)
-			break loop
-		}
-		sentBytes += n
-		if len(frame.Stdout) > 0 {
-			if err := stream.Send(&yateproto.ExecServerFrame{Frame: &yateproto.ExecServerFrame_Stdout{Stdout: frame.Stdout}}); err != nil {
-				sendErr = err
-				break loop
-			}
-		}
-		if len(frame.Stderr) > 0 {
-			if err := stream.Send(&yateproto.ExecServerFrame{Frame: &yateproto.ExecServerFrame_Stderr{Stderr: frame.Stderr}}); err != nil {
-				sendErr = err
-				break loop
-			}
-		}
-	}
-	runErr := <-execErr
-	if cancel != nil {
-		cancel()
-	}
-	<-recvErr
-	if sendErr != nil {
-		return sendErr
-	}
-	if runErr != nil {
-		_ = stream.Send(&yateproto.ExecServerFrame{Frame: &yateproto.ExecServerFrame_Error{Error: runErr.Error()}})
-		return nil
-	}
-	return stream.Send(&yateproto.ExecServerFrame{Frame: &yateproto.ExecServerFrame_ExitCode{ExitCode: int32(exitCode)}})
+	return (&execStreamRunner{svc: s}).run(stream)
 }
 
 func (s *Service) Bootstrap(stream yateproto.Yate_BootstrapServer) error {
@@ -755,7 +712,7 @@ func (s *Service) Bootstrap(stream yateproto.Yate_BootstrapServer) error {
 	if err != nil {
 		return err
 	}
-	e, err := s.authenticate(first.GetAuth())
+	e, err := s.authenticate(stream.Context(), first.GetAuth())
 	if err != nil {
 		return err
 	}
@@ -797,15 +754,16 @@ func (s *Service) Bootstrap(stream yateproto.Yate_BootstrapServer) error {
 		}
 	}()
 	digest, err := e.session.Bootstrap(stream.Context(), pr)
-	// Ensure the pipe writer observes the reader finishing before inspecting copyErr.
 	_, _ = io.Copy(io.Discard, pr)
 	cErr := <-copyErr
 	if cErr != nil {
+		s.auditEvent(stream.Context(), "Bootstrap", e, "", "", -1, "denied", cErr.Error())
 		return cErr
 	}
 	if err != nil {
 		return toStatus(err, codes.Internal)
 	}
+	s.auditEvent(stream.Context(), "Bootstrap", e, "", digest, -1, "ok", "")
 	return stream.SendAndClose(&yateproto.BootstrapResponse{StateDigest: digest})
 }
 

@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 )
 
@@ -98,6 +99,39 @@ func NewVMLocalDir(base, pattern string) (string, error) {
 		return "", err
 	}
 	return abs, nil
+}
+
+// CheckAndPrepareUnixSocketPath validates a Unix socket bind path (never under
+// a host mount), creates its parent directory with mode 0700, and removes a
+// stale socket file (refusing to remove a non-socket file).
+func CheckAndPrepareUnixSocketPath(path string) error {
+	if !filepath.IsAbs(path) {
+		return fmt.Errorf("unix socket path %q must be absolute", path)
+	}
+	clean := filepath.Clean(path)
+	for _, prefix := range hostMountPrefixes {
+		if clean == prefix || strings.HasPrefix(clean, prefix+"/") {
+			return fmt.Errorf("unix socket path %q is under host mount %q", clean, prefix)
+		}
+	}
+	dir := filepath.Dir(clean)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return err
+	}
+	if info, err := os.Lstat(clean); err == nil {
+		if info.Mode()&fs.ModeSocket == 0 {
+			return fmt.Errorf("refusing to unlink non-socket file at %q", clean)
+		}
+		if err := os.Remove(clean); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }
 
 func absClean(p string) (string, error) {

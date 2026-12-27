@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/goatherdai/yate/grant"
+	yateproto "github.com/goatherdai/yate/proto"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -50,7 +51,7 @@ func (d *FakeDriver) Probe(ctx context.Context, imageDigest string) (ProbeInfo, 
 		return ProbeInfo{}, status.Error(codes.FailedPrecondition, "image digest not available")
 	}
 	return ProbeInfo{
-		ServiceVersion:      "0.1.0",
+		ServiceVersion:      yateproto.ServiceVersion,
 		ProtocolVersion:     "yate.v1",
 		ImageDigest:         d.imageDigest,
 		DaemonVersion:       d.daemonVersion,
@@ -72,7 +73,7 @@ func (d *FakeDriver) Capabilities(ctx context.Context) (CapabilitiesInfo, error)
 			CapabilityCapture, CapabilityRetainedWorld, CapabilityCheckpoint,
 			CapabilitySealedArtifacts, CapabilityEnforcementAudit,
 		},
-		ServiceVersion:  "0.1.0",
+		ServiceVersion:  yateproto.ServiceVersion,
 		ProtocolVersion: "yate.v1",
 	}, nil
 }

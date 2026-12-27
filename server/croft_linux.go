@@ -16,16 +16,18 @@ import (
 	"os"
 	"path"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	containerd "github.com/containerd/containerd/v2/client"
+	"github.com/containerd/containerd/v2/pkg/namespaces"
 	croftlib "github.com/goatherdai/croft"
 	trace "github.com/goatherdai/goatherd-kernel"
 	sbx "github.com/goatherdai/goatherd-runtime/sandbox"
 	croftadapter "github.com/goatherdai/goatherd-runtime/sandbox/croft"
 	"github.com/goatherdai/yate/grant"
+	yateproto "github.com/goatherdai/yate/proto"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -33,7 +35,7 @@ import (
 // CroftConfig configures the Linux-side driver that owns containerd via croft.
 type CroftConfig struct {
 	Address     string // VM-local containerd socket (unix:///run/containerd/containerd.sock)
-	Namespace   string // containerd namespace, e.g. "yate"
+	Namespace   string // base containerd namespace; each session gets a child namespace
 	Image       string // base image reference, e.g. docker.io/library/yaah-workspace:latest
 	ImageDigest string // expected pinned manifest digest; grant must match when set
 	Snapshotter string // empty uses croft's overlayfs default
@@ -45,6 +47,10 @@ type CroftConfig struct {
 // registered containerd adapter. Clients never reach containerd directly.
 type CroftDriver struct {
 	cfg CroftConfig
+
+	cdcMu    sync.Mutex
+	cdc      *containerd.Client
+	createMu sync.Mutex
 }
 
 // NewCroftDriver validates startup invariants (including that containerd is
@@ -70,6 +76,20 @@ func NewCroftDriver(cfg CroftConfig) (*CroftDriver, error) {
 
 var _ Driver = (*CroftDriver)(nil)
 
+func (d *CroftDriver) containerdClient() (*containerd.Client, error) {
+	d.cdcMu.Lock()
+	defer d.cdcMu.Unlock()
+	if d.cdc != nil {
+		return d.cdc, nil
+	}
+	c, err := containerd.New(d.cfg.Address)
+	if err != nil {
+		return nil, fmt.Errorf("connect to containerd socket: %w", err)
+	}
+	d.cdc = c
+	return d.cdc, nil
+}
+
 func (d *CroftDriver) Probe(ctx context.Context, imageDigest string) (ProbeInfo, error) {
 	if err := CheckContainerdAddress(d.cfg.Address); err != nil {
 		return ProbeInfo{}, err
@@ -82,11 +102,11 @@ func (d *CroftDriver) Probe(ctx context.Context, imageDigest string) (ProbeInfo,
 		digest = d.cfg.ImageDigest
 	}
 	return ProbeInfo{
-		ServiceVersion:      "0.1.0",
-		ProtocolVersion:     "yate.v1",
+		ServiceVersion:      yateproto.ServiceVersion,
+		ProtocolVersion:     yateproto.ProtocolVersion,
 		ImageDigest:         digest,
 		DaemonVersion:       "containerd",
-		EnforcementEvidence: "ContainContained",
+		EnforcementEvidence: yateproto.EnforcementEvidence,
 		Capabilities: []string{
 			CapabilityFiles, CapabilityStreamingExec, CapabilityBootstrap,
 			CapabilityCapture, CapabilityRetainedWorld, CapabilityCheckpoint,
@@ -97,15 +117,15 @@ func (d *CroftDriver) Probe(ctx context.Context, imageDigest string) (ProbeInfo,
 
 func (d *CroftDriver) Capabilities(ctx context.Context) (CapabilitiesInfo, error) {
 	return CapabilitiesInfo{
-		EnforcementEvidence: "ContainContained",
+		EnforcementEvidence: yateproto.EnforcementEvidence,
 		WorldState:          WorldActive,
 		Capabilities: []string{
 			CapabilityFiles, CapabilityStreamingExec, CapabilityBootstrap,
 			CapabilityCapture, CapabilityRetainedWorld, CapabilityCheckpoint,
 			CapabilitySealedArtifacts, CapabilityEnforcementAudit,
 		},
-		ServiceVersion:  "0.1.0",
-		ProtocolVersion: "yate.v1",
+		ServiceVersion:  yateproto.ServiceVersion,
+		ProtocolVersion: yateproto.ProtocolVersion,
 	}, nil
 }
 
@@ -134,42 +154,15 @@ func (d *CroftDriver) Open(ctx context.Context, sessionID string, g grant.Grant)
 		return nil, fmt.Errorf("create VM-local staging dir: %w", err)
 	}
 
-	network := "none"
-	brokerHosts := []string(nil)
-	switch g.Egress {
-	case grant.EgressAllowAll:
-		network = "host"
-	case grant.EgressBroker:
-		network = "broker"
-		for _, h := range g.EgressHosts {
-			if host, _, ok := strings.Cut(h, ":"); ok {
-				h = host
-			}
-			brokerHosts = append(brokerHosts, h)
-		}
+	low, err := LowerGrantToOCI(g, d.cfg.Image, d.cfg.Address, d.cfg.Namespace, fifoDir, stagingDir)
+	if err != nil {
+		_ = os.RemoveAll(fifoDir)
+		_ = os.RemoveAll(stagingDir)
+		return nil, err
 	}
+	low.AdapterConfig.Snapshotter = d.cfg.Snapshotter
 
-	limits := croftadapter.Limits{
-		CPUQuota:    g.Limits.CPUQuotaNanos / 1000, // nanos per period -> microseconds
-		MemoryBytes: g.Limits.MemoryBytes,
-		Pids:        g.Limits.Pids,
-	}
-	adapterCfg := croftadapter.Config{
-		Address:        d.cfg.Address,
-		Namespace:      d.cfg.Namespace,
-		Image:          d.cfg.Image,
-		Snapshotter:    d.cfg.Snapshotter,
-		Workdir:        g.Root,
-		FIFODir:        fifoDir,
-		StagingDir:     stagingDir,
-		WritableRoots:  append([]string(nil), g.WritableRoots...),
-		MaskWorkspace:  len(g.WritableRoots) == 0,
-		Limits:         &limits,
-		Network:        network,
-		BrokerHosts:    brokerHosts,
-		MaxOutputBytes: int(g.Limits.MaxOutputBytes),
-	}
-	sb, err := sbx.OpenSandbox(croftadapter.BackendName, adapterCfg)
+	sb, err := sbx.OpenSandbox(croftadapter.BackendName, low.AdapterConfig)
 	if err != nil {
 		_ = os.RemoveAll(fifoDir)
 		_ = os.RemoveAll(stagingDir)
@@ -180,10 +173,12 @@ func (d *CroftDriver) Open(ctx context.Context, sessionID string, g grant.Grant)
 	copy(key, keySum[:])
 
 	return &croftSession{
+		driver:     d,
 		id:         sessionID,
 		grant:      g,
 		root:       g.Root,
 		sb:         sb,
+		croftNS:    d.cfg.Namespace,
 		states:     map[string]capturedState{},
 		fifoDir:    fifoDir,
 		stagingDir: stagingDir,
@@ -200,10 +195,12 @@ type capturedState struct {
 
 type croftSession struct {
 	mu         sync.Mutex
+	driver     *CroftDriver
 	id         string
 	grant      grant.Grant
 	root       string
 	sb         sbx.Sandbox
+	croftNS    string
 	states     map[string]capturedState
 	baseline   string
 	fifoDir    string
@@ -213,6 +210,7 @@ type croftSession struct {
 	state      WorldState
 	created    bool
 	destroyed  bool
+	sandboxID  string // croft.sandbox label value; stable across generation restarts
 }
 
 var _ Session = (*croftSession)(nil)
@@ -230,11 +228,43 @@ func (s *croftSession) Create(ctx context.Context) error {
 	if s.created {
 		return nil
 	}
-	if err := s.sb.Create(ctx, sbx.SandboxSpec{Timeout: 5 * time.Minute}); err != nil {
+	// Serialize session creates so the new croft.sandbox container in the
+	// namespace can be identified unambiguously for openat2 root binding.
+	s.driver.createMu.Lock()
+	cdc, err := s.driver.containerdClient()
+	if err != nil {
+		s.driver.createMu.Unlock()
 		return err
 	}
+	nsCtx := namespaces.WithNamespace(ctx, s.croftNS)
+	before := map[string]bool{}
+	if cs, err := cdc.Containers(nsCtx); err == nil {
+		for _, c := range cs {
+			before[c.ID()] = true
+		}
+	}
+	err = s.sb.Create(ctx, sbx.SandboxSpec{Timeout: 5 * time.Minute})
+	if err == nil {
+		if cs, cerr := cdc.Containers(nsCtx); cerr == nil {
+			for _, c := range cs {
+				if before[c.ID()] {
+					continue
+				}
+				if labels, lerr := c.Labels(nsCtx); lerr == nil && labels["croft.sandbox"] != "" {
+					s.sandboxID = labels["croft.sandbox"]
+					break
+				}
+			}
+		}
+	}
+	s.driver.createMu.Unlock()
+	if err != nil {
+		return err
+	}
+	if s.sandboxID == "" {
+		return status.Error(codes.Internal, "could not identify session sandbox for guard binding")
+	}
 	s.created = true
-	// Capture the post-provision baseline so settlement and diff have a base.
 	cs, err := s.sb.Capture(ctx)
 	if err != nil {
 		return err
@@ -254,19 +284,67 @@ func (s *croftSession) Destroy(ctx context.Context) error {
 	s.states = map[string]capturedState{}
 	s.mu.Unlock()
 
-	// Release pinned snapshot leases before destroying the container.
+	// Bound cleanup so a wedged shim or containerd call cannot block session
+	// teardown indefinitely, and let cleanup outlive a cancelled caller ctx.
+	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 45*time.Second)
+	defer cancel()
 	if releaser, ok := s.sb.(interface {
 		ReleaseState(context.Context, trace.WorkspaceState) error
 	}); ok {
 		for _, st := range states {
-			_ = releaser.ReleaseState(ctx, st.ws)
+			_ = releaser.ReleaseState(dctx, st.ws)
 		}
 	}
-	err := s.sb.Destroy(ctx)
+	err := s.sb.Destroy(dctx)
 	_ = os.RemoveAll(s.fifoDir)
 	_ = os.RemoveAll(s.stagingDir)
 	s.state = WorldReclaimed
 	return err
+}
+
+// withGuard opens a fresh openat2 guard rooted at the live container's
+// workspace directory. Opening a fresh fd pair per operation is cheap
+// (microseconds) and avoids stale mount-namespace handles after a container
+// restart or Apply rebind.
+func (s *croftSession) withGuard(ctx context.Context) (*ContainerGuard, error) {
+	cdc, err := s.driver.containerdClient()
+	if err != nil {
+		return nil, err
+	}
+	nsCtx := namespaces.WithNamespace(ctx, s.croftNS)
+	containers, err := cdc.Containers(nsCtx)
+	if err != nil {
+		return nil, toStatus(err, codes.Internal)
+	}
+	var pid uint32
+	diag := []string{}
+	for _, c := range containers {
+		labels, err := c.Labels(nsCtx)
+		if err != nil || labels["croft.sandbox"] != s.sandboxID {
+			continue
+		}
+		task, err := c.Task(nsCtx, nil)
+		if err != nil || task == nil {
+			diag = append(diag, fmt.Sprintf("container %s task err=%v", c.ID(), err))
+			continue
+		}
+		st, err := task.Status(nsCtx)
+		if err != nil || st.Status != containerd.Running {
+			diag = append(diag, fmt.Sprintf("container %s status=%v err=%v", c.ID(), st.Status, err))
+			continue
+		}
+		pid = task.Pid()
+		break
+	}
+	if pid == 0 {
+		return nil, status.Errorf(codes.FailedPrecondition, "no running workspace container found (sandbox %s: %s)",
+			s.sandboxID, strings.Join(diag, "; "))
+	}
+	fd, err := OpenContainerWorkspaceRoot(fmt.Sprintf("/proc/%d/root", pid), s.root)
+	if err != nil {
+		return nil, err
+	}
+	return NewContainerGuard(fd, s.grant), nil
 }
 
 func (s *croftSession) checkRootContainment(p string) (string, error) {
@@ -285,214 +363,154 @@ func (s *croftSession) checkRootContainment(p string) (string, error) {
 	return clean, nil
 }
 
-func (s *croftSession) checkRead(p string) (string, error) {
-	return s.checkRootContainment(p)
-}
-
-func (s *croftSession) checkWrite(p string) (string, error) {
-	clean, err := s.checkRootContainment(p)
-	if err != nil {
-		return "", err
-	}
-	if !s.grant.WriteAllowed(clean) {
-		return "", status.Error(codes.PermissionDenied, "path outside grant writable roots or denied")
-	}
-	return clean, nil
-}
-
 func (s *croftSession) ReadFile(ctx context.Context, p string) ([]byte, error) {
-	clean, err := s.checkRead(p)
+	if _, err := s.checkRootContainment(p); err != nil {
+		return nil, err
+	}
+	g, err := s.withGuard(ctx)
 	if err != nil {
 		return nil, err
 	}
-	data, err := s.sb.ReadFile(ctx, clean)
-	if err != nil {
-		return nil, mapCroftErr(err)
-	}
-	return data, nil
+	defer g.Close()
+	return g.ReadFile(p)
 }
 
 func (s *croftSession) WriteFile(ctx context.Context, p string, data []byte, perm fs.FileMode) error {
-	clean, err := s.checkWrite(p)
+	if _, err := s.checkRootContainment(p); err != nil {
+		return err
+	}
+	if err := CheckGrantWrite(s.grant, p); err != nil {
+		return err
+	}
+	g, err := s.withGuard(ctx)
 	if err != nil {
 		return err
 	}
-	if perm == 0 {
-		perm = 0o644
-	}
-	if err := s.sb.WriteFile(ctx, clean, data, perm.Perm()); err != nil {
-		return mapCroftErr(err)
-	}
-	return nil
-}
-
-func (s *croftSession) runShell(ctx context.Context, script string, stdin []byte, args ...string) (sbx.ExecResult, error) {
-	argv := append([]string{"-c", script, "yate"}, args...)
-	return s.sb.Exec(ctx, sbx.ExecRequest{
-		Command: "sh",
-		Args:    argv,
-		Cwd:     s.root,
-		Stdin:   stdin,
-		Timeout: 2 * time.Minute,
-	})
+	defer g.Close()
+	return g.WriteFile(p, data, perm)
 }
 
 func (s *croftSession) Append(ctx context.Context, p string, data []byte, perm fs.FileMode) error {
-	clean, err := s.checkWrite(p)
+	if _, err := s.checkRootContainment(p); err != nil {
+		return err
+	}
+	if err := CheckGrantWrite(s.grant, p); err != nil {
+		return err
+	}
+	g, err := s.withGuard(ctx)
 	if err != nil {
 		return err
 	}
-	if perm == 0 {
-		perm = 0o644
-	}
-	script := `if [ ! -e "$1" ]; then : > "$1" && chmod "$2" "$1"; fi; cat >> "$1"`
-	res, err := s.runShell(ctx, script, data, clean, fmt.Sprintf("%04o", perm.Perm()))
-	return mapShellErr(res, err)
+	defer g.Close()
+	return g.Append(p, data, perm)
 }
 
 func (s *croftSession) ReadRange(ctx context.Context, p string, offset, length int64) ([]byte, error) {
-	clean, err := s.checkRead(p)
+	if _, err := s.checkRootContainment(p); err != nil {
+		return nil, err
+	}
+	g, err := s.withGuard(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if offset < 0 || length < 0 {
-		return nil, status.Error(codes.InvalidArgument, "negative offset or length")
-	}
-	if length == 0 {
-		return nil, nil
-	}
-	script := `tail -c +"$1" "$2" | head -c "$3"`
-	res, err := s.runShell(ctx, script, nil, strconv.FormatInt(offset+1, 10), clean, strconv.FormatInt(length, 10))
-	if err != nil || res.ExitCode != 0 {
-		return nil, mapShellErr(res, err)
-	}
-	return []byte(res.Stdout), nil
+	defer g.Close()
+	return g.ReadRange(p, offset, length)
 }
 
 func (s *croftSession) Stat(ctx context.Context, p string, follow bool) (FileInfo, error) {
-	clean, err := s.checkRead(p)
+	if _, err := s.checkRootContainment(p); err != nil {
+		return FileInfo{}, err
+	}
+	g, err := s.withGuard(ctx)
 	if err != nil {
 		return FileInfo{}, err
 	}
-	flag := "-L"
-	if !follow {
-		flag = ""
-	}
-	script := `stat ` + flag + ` -c '%s %f %Y' "$1" 2>/dev/null`
-	res, err := s.runShell(ctx, script, nil, clean)
-	if err != nil || res.ExitCode != 0 {
-		return FileInfo{}, status.Errorf(codes.NotFound, "stat %s: not found", clean)
-	}
-	fields := strings.Fields(res.Stdout)
-	if len(fields) < 3 {
-		return FileInfo{}, status.Error(codes.Internal, "malformed stat output")
-	}
-	size, err1 := strconv.ParseInt(fields[0], 10, 64)
-	modeHex, err2 := strconv.ParseUint(fields[1], 16, 32)
-	mtime, err3 := strconv.ParseInt(fields[2], 10, 64)
-	if err1 != nil || err2 != nil || err3 != nil {
-		return FileInfo{}, status.Error(codes.Internal, "unparseable stat fields")
-	}
-	mode := linuxModeToFileMode(uint32(modeHex))
-	return FileInfo{
-		Name:    path.Base(clean),
-		Size:    size,
-		Mode:    mode,
-		ModTime: time.Unix(mtime, 0).UTC(),
-		IsDir:   mode.IsDir(),
-	}, nil
+	defer g.Close()
+	return g.Stat(p, follow)
 }
 
 func (s *croftSession) ReadDir(ctx context.Context, p string) ([]FileInfo, error) {
-	clean, err := s.checkRead(p)
+	if _, err := s.checkRootContainment(p); err != nil {
+		return nil, err
+	}
+	g, err := s.withGuard(ctx)
 	if err != nil {
 		return nil, err
 	}
-	script := `find "$1" -mindepth 1 -maxdepth 1 -exec stat -c '%s %f %n' {} +`
-	res, err := s.runShell(ctx, script, nil, clean)
-	if err != nil || res.ExitCode != 0 {
-		return nil, status.Errorf(codes.NotFound, "readdir %s failed: %s", clean, strings.TrimSpace(res.Stderr))
-	}
-	var out []FileInfo
-	prefix := strings.TrimSuffix(clean, "/") + "/"
-	for _, line := range strings.Split(strings.TrimSpace(res.Stdout), "\n") {
-		if line == "" {
-			continue
-		}
-		parts := strings.SplitN(line, " ", 3)
-		if len(parts) != 3 {
-			continue
-		}
-		name := strings.TrimPrefix(parts[2], prefix)
-		size, _ := strconv.ParseInt(parts[0], 10, 64)
-		modeHex, _ := strconv.ParseUint(parts[1], 16, 32)
-		mode := linuxModeToFileMode(uint32(modeHex))
-		out = append(out, FileInfo{Name: name, Size: size, Mode: mode, IsDir: mode.IsDir()})
-	}
-	return out, nil
+	defer g.Close()
+	return g.ReadDir(p)
 }
 
 func (s *croftSession) Remove(ctx context.Context, p string) error {
-	clean, err := s.checkWrite(p)
+	if _, err := s.checkRootContainment(p); err != nil {
+		return err
+	}
+	if p == s.root {
+		return status.Error(codes.PermissionDenied, "refusing to remove root")
+	}
+	g, err := s.withGuard(ctx)
 	if err != nil {
 		return err
 	}
-	if clean == s.root {
-		return status.Error(codes.PermissionDenied, "refusing to remove root")
-	}
-	script := `if [ -d "$1" ] && [ ! -L "$1" ]; then rmdir "$1"; else rm "$1"; fi`
-	res, err := s.runShell(ctx, script, nil, clean)
-	return mapShellErr(res, err)
+	defer g.Close()
+	return g.Remove(p)
 }
 
 func (s *croftSession) RemoveAll(ctx context.Context, p string) error {
-	clean, err := s.checkWrite(p)
+	if _, err := s.checkRootContainment(p); err != nil {
+		return err
+	}
+	if p == s.root {
+		return status.Error(codes.PermissionDenied, "refusing to remove root")
+	}
+	g, err := s.withGuard(ctx)
 	if err != nil {
 		return err
 	}
-	if clean == s.root {
-		return status.Error(codes.PermissionDenied, "refusing to remove root")
-	}
-	res, err := s.runShell(ctx, `rm -rf "$1"`, nil, clean)
-	return mapShellErr(res, err)
+	defer g.Close()
+	return g.RemoveAll(p)
 }
 
 func (s *croftSession) MkdirAll(ctx context.Context, p string, perm fs.FileMode) error {
-	clean, err := s.checkWrite(p)
+	if _, err := s.checkRootContainment(p); err != nil {
+		return err
+	}
+	g, err := s.withGuard(ctx)
 	if err != nil {
 		return err
 	}
-	if perm == 0 {
-		perm = 0o755
-	}
-	res, err := s.runShell(ctx, `mkdir -p "$1" && chmod "$2" "$1"`, nil, clean, fmt.Sprintf("%04o", perm.Perm()))
-	return mapShellErr(res, err)
+	defer g.Close()
+	return g.MkdirAll(p, perm)
 }
 
 func (s *croftSession) Move(ctx context.Context, src, dst string) error {
-	sClean, err := s.checkWrite(src)
+	if _, err := s.checkRootContainment(src); err != nil {
+		return err
+	}
+	if _, err := s.checkRootContainment(dst); err != nil {
+		return err
+	}
+	g, err := s.withGuard(ctx)
 	if err != nil {
 		return err
 	}
-	dClean, err := s.checkWrite(dst)
-	if err != nil {
-		return err
-	}
-	res, err := s.runShell(ctx, `mv "$1" "$2"`, nil, sClean, dClean)
-	return mapShellErr(res, err)
+	defer g.Close()
+	return g.Move(src, dst)
 }
 
 func (s *croftSession) Copy(ctx context.Context, src, dst string) error {
-	sClean, err := s.checkRead(src)
+	if _, err := s.checkRootContainment(src); err != nil {
+		return err
+	}
+	if _, err := s.checkRootContainment(dst); err != nil {
+		return err
+	}
+	g, err := s.withGuard(ctx)
 	if err != nil {
 		return err
 	}
-	dClean, err := s.checkWrite(dst)
-	if err != nil {
-		return err
-	}
-	res, err := s.runShell(ctx, `cp "$1" "$2"`, nil, sClean, dClean)
-	return mapShellErr(res, err)
+	defer g.Close()
+	return g.Copy(src, dst)
 }
 
 func (s *croftSession) Exec(ctx context.Context, spec ExecSpec, stdin <-chan []byte, out chan<- ExecFrame) (int, error) {
@@ -500,13 +518,23 @@ func (s *croftSession) Exec(ctx context.Context, spec ExecSpec, stdin <-chan []b
 	if cwd == "" {
 		cwd = s.root
 	}
-	if _, err := s.checkRead(cwd); err != nil {
+	if _, err := s.checkRootContainment(cwd); err != nil {
 		return -1, err
 	}
 	var in bytes.Buffer
-	for chunk := range stdin {
-		in.Write(chunk)
+	for {
+		select {
+		case chunk, ok := <-stdin:
+			if !ok {
+				goto run
+			}
+			in.Write(chunk)
+		case <-ctx.Done():
+			return -1, ctx.Err()
+		}
 	}
+
+run:
 	if spec.Timeout <= 0 {
 		spec.Timeout = 10 * time.Minute
 	}
@@ -536,8 +564,8 @@ func (s *croftSession) Exec(ctx context.Context, spec ExecSpec, stdin <-chan []b
 }
 
 // Bootstrap unpacks the tar stream in the Go service process and applies each
-// entry via the sandbox WriteFile API. Tar is NEVER executed against the VM's
-// own filesystem and every entry path is checked against the grant.
+// entry via openat2-rooted operations inside the container. Tar is NEVER
+// executed against the VM's own filesystem and every entry is grant-checked.
 func (s *croftSession) Bootstrap(ctx context.Context, r io.Reader) (string, error) {
 	tr := tar.NewReader(r)
 	entries := 0
@@ -560,56 +588,51 @@ func (s *croftSession) Bootstrap(ctx context.Context, r io.Reader) (string, erro
 		target := path.Join(s.root, name)
 		switch hdr.Typeflag {
 		case tar.TypeDir:
-			clean, err := s.checkWrite(target)
-			if err != nil {
+			if err := CheckGrantWrite(s.grant, target); err != nil {
 				return "", err
 			}
 			perm := fs.FileMode(hdr.Mode).Perm()
 			if perm == 0 {
 				perm = 0o755
 			}
-			if err := s.mkdirAllNoCreateRoot(ctx, clean, perm); err != nil {
-				return "", err
+			if target != s.root {
+				if err := s.MkdirAll(ctx, target, perm); err != nil {
+					return "", err
+				}
 			}
 		case tar.TypeReg, tar.TypeRegA:
-			clean, err := s.checkWrite(target)
-			if err != nil {
-				return "", err
-			}
-			if err := s.mkdirParent(ctx, clean); err != nil {
+			if err := CheckGrantWrite(s.grant, target); err != nil {
 				return "", err
 			}
 			data, err := io.ReadAll(io.LimitReader(tr, 64<<20))
 			if err != nil {
 				return "", err
 			}
+			if err := s.ensureParentDirs(ctx, target); err != nil {
+				return "", err
+			}
 			perm := fs.FileMode(hdr.Mode).Perm()
 			if perm == 0 {
 				perm = 0o644
 			}
-			if err := s.WriteFile(ctx, clean, data, perm); err != nil {
+			if err := s.WriteFile(ctx, target, data, perm); err != nil {
 				return "", err
 			}
 		case tar.TypeSymlink:
-			clean, err := s.checkWrite(target)
+			if err := CheckGrantWrite(s.grant, target); err != nil {
+				return "", err
+			}
+			if err := s.ensureParentDirs(ctx, target); err != nil {
+				return "", err
+			}
+			g, err := s.withGuard(ctx)
 			if err != nil {
 				return "", err
 			}
-			link := hdr.Linkname
-			resolved := link
-			if !strings.HasPrefix(link, "/") {
-				resolved = path.Join(path.Dir(clean), link)
-			}
-			resolved = path.Clean(resolved)
-			if resolved != s.root && !strings.HasPrefix(resolved, strings.TrimSuffix(s.root, "/")+"/") {
-				return "", status.Error(codes.PermissionDenied, "tar symlink points outside workspace root")
-			}
-			if err := s.mkdirParent(ctx, clean); err != nil {
-				return "", err
-			}
-			res, err := s.runShell(ctx, `ln -sfn "$1" "$2"`, nil, link, clean)
-			if err := mapShellErr(res, err); err != nil {
-				return "", err
+			serr := g.Symlink(hdr.Linkname, target)
+			g.Close()
+			if serr != nil {
+				return "", serr
 			}
 		default:
 			return "", status.Errorf(codes.InvalidArgument, "unsupported tar entry type %d", hdr.Typeflag)
@@ -622,27 +645,12 @@ func (s *croftSession) Bootstrap(ctx context.Context, r io.Reader) (string, erro
 	return st.Digest, nil
 }
 
-func (s *croftSession) mkdirAllNoCreateRoot(ctx context.Context, clean string, perm fs.FileMode) error {
-	if clean == s.root {
-		return nil
-	}
-	if err := s.mkdirParent(ctx, clean); err != nil {
-		return err
-	}
-	return s.MkdirAll(ctx, clean, perm)
-}
-
-func (s *croftSession) mkdirParent(ctx context.Context, clean string) error {
-	parent := path.Dir(clean)
+func (s *croftSession) ensureParentDirs(ctx context.Context, target string) error {
+	parent := path.Dir(target)
 	if parent == s.root || parent == "/" || parent == "." {
 		return nil
 	}
-	if _, err := s.checkWrite(parent); err != nil {
-		// Parent outside writable roots may already exist as a read-only dir.
-		return nil
-	}
-	res, err := s.runShell(ctx, `mkdir -p "$1"`, nil, parent)
-	return mapShellErr(res, err)
+	return s.MkdirAll(ctx, parent, 0o755)
 }
 
 func (s *croftSession) rememberStateLocked(ws trace.WorkspaceState) (string, error) {
@@ -650,10 +658,8 @@ func (s *croftSession) rememberStateLocked(ws trace.WorkspaceState) (string, err
 	if err != nil {
 		return "", err
 	}
-	idBytes := make([]byte, 16)
 	h := sha256.Sum256([]byte(fmt.Sprintf("%s-%d-%d", digest, len(s.states), time.Now().UnixNano())))
-	copy(idBytes, h[:16])
-	id := hex.EncodeToString(idBytes)
+	id := hex.EncodeToString(h[:16])
 	tok := StateToken{
 		ID:         id,
 		Digest:     digest,
@@ -718,28 +724,23 @@ func (s *croftSession) DiffSinceBaseline(ctx context.Context, base StateToken, m
 		absFiles = append(absFiles, path.Join(s.root, f))
 	}
 
-	// Capture the post state into our token map for delta references.
-	postID, err := func() (string, error) {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		return s.rememberStateLocked(curWS)
-	}()
+	s.mu.Lock()
+	postID, err := s.rememberStateLocked(curWS)
 	if err != nil {
+		s.mu.Unlock()
 		return DiffResult{}, err
 	}
-	s.mu.Lock()
 	postCS := s.states[postID]
-	baseTok := baseCS.token
 	s.mu.Unlock()
 
-	delta, err := s.buildDelta(ctx, baseCS.ws, curWS, baseTok, postCS.token)
+	delta, err := s.buildDelta(ctx, baseCS.ws, baseCS.token, postCS.token)
 	if err != nil {
 		return DiffResult{}, err
 	}
 	return DiffResult{Diff: text, Files: absFiles, Delta: delta}, nil
 }
 
-func (s *croftSession) buildDelta(ctx context.Context, baseWS, postWS trace.WorkspaceState, baseTok, postTok StateToken) (SealedDelta, error) {
+func (s *croftSession) buildDelta(ctx context.Context, baseWS trace.WorkspaceState, baseTok, postTok StateToken) (SealedDelta, error) {
 	delta := SealedDelta{
 		Base:            baseTok,
 		Post:            postTok,
@@ -762,13 +763,19 @@ func (s *croftSession) buildDelta(ctx context.Context, baseWS, postWS trace.Work
 				continue
 			}
 			if ch.Mode&fs.ModeSymlink != 0 {
-				res, err := s.runShell(ctx, `readlink "$1"`, nil, abs)
-				if err == nil && res.ExitCode == 0 {
-					delta.Entries = append(delta.Entries, DeltaEntry{Op: DeltaWrite, Path: abs, Data: []byte(res.Stdout), Mode: ch.Mode})
+				g, gerr := s.withGuard(ctx)
+				if gerr != nil {
+					return SealedDelta{}, gerr
 				}
+				link, rerr := g.Readlink(abs)
+				g.Close()
+				if rerr != nil {
+					return SealedDelta{}, rerr
+				}
+				delta.Entries = append(delta.Entries, DeltaEntry{Op: DeltaWrite, Path: abs, Data: []byte(link), Mode: ch.Mode})
 				continue
 			}
-			data, err := s.sb.ReadFile(ctx, abs)
+			data, err := s.ReadFile(ctx, abs)
 			if err != nil {
 				return SealedDelta{}, fmt.Errorf("read post-image for %s: %w", ch.Path, err)
 			}
@@ -788,7 +795,6 @@ func (s *croftSession) Seal(ctx context.Context, state StateToken) (SealedDelta,
 	baseCS, okB := s.states[baseID]
 	var postCS capturedState
 	if state.ID == "" {
-		// Seal latest captured state if caller did not name one.
 		ids := make([]string, 0, len(s.states))
 		for id := range s.states {
 			ids = append(ids, id)
@@ -798,15 +804,31 @@ func (s *croftSession) Seal(ctx context.Context, state StateToken) (SealedDelta,
 			postCS = s.states[ids[len(ids)-1]]
 		}
 	} else {
-		var okP bool
-		postCS, okP = s.states[state.ID]
-		okB = okB && okP
+		_, okP := s.states[state.ID]
+		if !okP {
+			s.mu.Unlock()
+			return SealedDelta{}, status.Error(codes.FailedPrecondition, "unknown state token")
+		}
 	}
 	s.mu.Unlock()
-	if !okB || postCS.token.ID == "" {
-		return SealedDelta{}, status.Error(codes.FailedPrecondition, "unknown state token")
+	if !okB {
+		return SealedDelta{}, status.Error(codes.FailedPrecondition, "baseline state missing")
 	}
-	return s.buildDelta(ctx, baseCS.ws, postCS.ws, baseCS.token, postCS.token)
+	// croft's Changes compares a captured state against the current active
+	// layer, so Seal seals from baseline to the current workspace state.
+	curWS, err := s.sb.Capture(ctx)
+	if err != nil {
+		return SealedDelta{}, err
+	}
+	s.mu.Lock()
+	postID, err := s.rememberStateLocked(curWS)
+	if err != nil {
+		s.mu.Unlock()
+		return SealedDelta{}, err
+	}
+	postCS = s.states[postID]
+	s.mu.Unlock()
+	return s.buildDelta(ctx, baseCS.ws, baseCS.token, postCS.token)
 }
 
 func digestDelta(d SealedDelta) string {
@@ -838,8 +860,6 @@ func (s *croftSession) ApplyOut(ctx context.Context, delta SealedDelta, dryRun b
 			continue
 		}
 		seen[e.Path] = true
-		// apply_out preview checks the session grant; the host's harness guards
-		// and approvals are applied separately on the host.
 		if s.grant.WriteAllowed(e.Path) {
 			res.Allowed = append(res.Allowed, e.Path)
 		} else {
@@ -911,28 +931,4 @@ func linuxModeToFileMode(h uint32) fs.FileMode {
 		mode |= fs.ModeDevice
 	}
 	return mode
-}
-
-func mapCroftErr(err error) error {
-	if err == nil {
-		return nil
-	}
-	msg := err.Error()
-	if strings.Contains(msg, "no such file") || strings.Contains(msg, "not found") {
-		return status.Error(codes.NotFound, msg)
-	}
-	if strings.Contains(msg, "permission denied") {
-		return status.Error(codes.PermissionDenied, msg)
-	}
-	return err
-}
-
-func mapShellErr(res sbx.ExecResult, err error) error {
-	if err != nil {
-		return mapCroftErr(err)
-	}
-	if res.ExitCode != 0 {
-		return status.Errorf(codes.Internal, "command failed (exit %d): %s", res.ExitCode, strings.TrimSpace(res.Stderr))
-	}
-	return nil
 }
