@@ -157,12 +157,14 @@ func buildGrantOCISpec(g grant.Grant, network string, brokerHosts []string) *spe
 	// implementation no host worktree is bind-mounted at all: the workspace is
 	// shaped inside the container's own overlayfs mount namespace via bind/remount
 	// over its own layer, with staging isolated to a private VM dir.
-	mounts = append(mounts, specs.Mount{
-		Destination: g.Root,
-		Type:        "bind",
-		Source:      g.Root,
-		Options:     []string{"rbind", "ro"},
-	})
+	if !grantCoversRoot(g) {
+		mounts = append(mounts, specs.Mount{
+			Destination: g.Root,
+			Type:        "bind",
+			Source:      g.Root,
+			Options:     []string{"rbind", "ro"},
+		})
+	}
 	for _, w := range sortedCopy(g.WritableRoots) {
 		mounts = append(mounts, specs.Mount{
 			Destination: w,
@@ -280,9 +282,10 @@ func VerifyOCISpec(spec *specs.Spec, g grant.Grant) error {
 		}
 		if strings.HasPrefix(m.Destination, g.Root) {
 			if path.Clean(m.Destination) == path.Clean(g.Root) {
-				// Root destination itself must be read-only unless whole root granted (we never grant whole root).
-				if hasOption(m.Options, "rw") {
-					return status.Error(codes.PermissionDenied, "workspace root bind mount is writable")
+				// Root destination may be rw only when the grant explicitly
+				// covers the whole workspace root.
+				if hasOption(m.Options, "rw") && !grantCoversRoot(g) {
+					return status.Error(codes.PermissionDenied, "workspace root bind mount is writable without a root write grant")
 				}
 				continue
 			}
@@ -317,6 +320,15 @@ func VerifyOCISpec(spec *specs.Spec, g grant.Grant) error {
 		return status.Error(codes.PermissionDenied, "cgroup resources missing")
 	}
 	return nil
+}
+
+func grantCoversRoot(g grant.Grant) bool {
+	for _, w := range g.WritableRoots {
+		if path.Clean(w) == path.Clean(g.Root) {
+			return true
+		}
+	}
+	return false
 }
 
 func hasOption(opts []string, want string) bool {

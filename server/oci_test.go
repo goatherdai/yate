@@ -67,6 +67,36 @@ func TestLowerGrantToOCI(t *testing.T) {
 	}
 }
 
+func TestLowerGrantToOCIWholeWorkspaceWritable(t *testing.T) {
+	g := ociGrant(grant.EgressDenyAll)
+	g.WritableRoots = []string{"/workspace"}
+	low, err := server.LowerGrantToOCI(g, "img", "addr", "ns", "/tmp/fifo", "/tmp/stage")
+	if err != nil {
+		t.Fatalf("whole-workspace writable grant failed lowering: %v", err)
+	}
+	if low.AdapterConfig.MaskWorkspace {
+		t.Fatal("whole-workspace writable grant must not set MaskWorkspace")
+	}
+	if err := server.VerifyOCISpec(low.OCISpec, g); err != nil {
+		t.Fatalf("VerifyOCISpec rejected lowered spec: %v", err)
+	}
+	// And verify the read-only-elsewhere invariant still catches rw root when
+	// grant only covers a subdirectory.
+	g.WritableRoots = []string{"/workspace/src"}
+	lowSub, err := server.LowerGrantToOCI(g, "img", "addr", "ns", "/tmp/fifo", "/tmp/stage")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range lowSub.OCISpec.Mounts {
+		if lowSub.OCISpec.Mounts[i].Destination == "/workspace" {
+			lowSub.OCISpec.Mounts[i].Options = []string{"rbind", "rw"}
+		}
+	}
+	if err := server.VerifyOCISpec(lowSub.OCISpec, g); err == nil {
+		t.Fatal("VerifyOCISpec accepted rw root mount when only subdir granted")
+	}
+}
+
 func TestLowerGrantRejectsHostMountDirsAndInvalidGrant(t *testing.T) {
 	g := ociGrant(grant.EgressDenyAll)
 	if _, err := server.LowerGrantToOCI(g, "img", "addr", "ns", "/Users/greg/fifo", "/tmp/stage"); err == nil {
