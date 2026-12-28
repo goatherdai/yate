@@ -485,10 +485,12 @@ func (g *ContainerGuard) MkdirAll(p string, perm fs.FileMode) error {
 			_ = unix.Close(fd)
 		}
 	}()
+	lastCreated := false
 	for _, seg := range strings.Split(rel, "/") {
 		if seg == "" || seg == "." {
 			continue
 		}
+		lastCreated = false
 		nextFD, oerr := openat2(curFD, seg, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0)
 		if oerr != nil {
 			if oerr != unix.ENOENT {
@@ -501,12 +503,56 @@ func (g *ContainerGuard) MkdirAll(p string, perm fs.FileMode) error {
 			if oerr != nil {
 				return guardErr(oerr)
 			}
+			lastCreated = true
 		}
 		chain = append(chain, nextFD)
 		curFD = nextFD
 	}
-	if err := unix.Fchmod(curFD, uint32(perm.Perm())); err != nil {
-		return guardErr(err)
+	// Match os.MkdirAll: apply perm to newly created directories, never
+	// loosen or tighten the mode of a pre-existing directory.
+	if lastCreated {
+		if err := unix.Fchmod(curFD, uint32(perm.Perm())); err != nil {
+			return guardErr(err)
+		}
+	}
+	return nil
+}
+
+// mkdirParentsRel creates any missing parent directories (mode 0755) inside
+// the workspace root without altering the mode of existing directories.
+func (g *ContainerGuard) mkdirParentsRel(rel string) error {
+	curFD, err := g.rootFD()
+	if err != nil {
+		return err
+	}
+	if rel == "." || rel == "/" {
+		return nil
+	}
+	var chain []int
+	defer func() {
+		for _, fd := range chain {
+			_ = unix.Close(fd)
+		}
+	}()
+	for _, seg := range strings.Split(rel, "/") {
+		if seg == "" || seg == "." {
+			continue
+		}
+		nextFD, oerr := openat2(curFD, seg, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0)
+		if oerr != nil {
+			if oerr != unix.ENOENT {
+				return guardErr(oerr)
+			}
+			if merr := unix.Mkdirat(curFD, seg, 0o755); merr != nil && merr != unix.EEXIST {
+				return guardErr(merr)
+			}
+			nextFD, oerr = openat2(curFD, seg, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0)
+			if oerr != nil {
+				return guardErr(oerr)
+			}
+		}
+		chain = append(chain, nextFD)
+		curFD = nextFD
 	}
 	return nil
 }

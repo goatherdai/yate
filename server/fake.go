@@ -233,13 +233,24 @@ func (s *fakeSession) WriteFile(ctx context.Context, p string, data []byte, perm
 	if err != nil {
 		return err
 	}
-	parent := path.Dir(resolved)
-	pf, ok := s.files[parent]
-	if !ok || !pf.isDir {
-		return status.Error(codes.NotFound, "parent directory missing")
-	}
 	if err := s.writeAllowed(resolved); err != nil {
 		return err
+	}
+	// Sandbox.WriteFile contract: create missing parent directories (mode
+	// 0755) just as croft's mkdir -p staging does.
+	dir := path.Dir(resolved)
+	var missing []string
+	for cur := dir; cur != s.grant.Root && underRoot(s.grant.Root, cur); cur = path.Dir(cur) {
+		if pf, ok := s.files[cur]; ok {
+			if !pf.isDir {
+				return status.Error(codes.FailedPrecondition, "parent component is not a directory")
+			}
+			break
+		}
+		missing = append(missing, cur)
+	}
+	for i := len(missing) - 1; i >= 0; i-- {
+		s.files[missing[i]] = &fakeFile{mode: fs.ModeDir | 0o755, isDir: true, modTime: time.Now().UTC()}
 	}
 	if perm == 0 {
 		perm = 0o644
