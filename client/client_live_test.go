@@ -80,4 +80,57 @@ func TestLiveHostWorkspace(t *testing.T) {
 	if err := cli.WriteFile(t.Context(), "/workspace/src/.yaah/config.yaml", []byte("evil"), 0o644); err == nil {
 		t.Fatal("harness config write was not refused")
 	}
+
+	// Signed sealed artifacts verified on the host against the real service.
+	ctx := t.Context()
+	base, err := cli.Capture(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cli.WriteFile(ctx, "/workspace/src/b.txt", []byte("post-image"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli.DiffSinceBaseline(ctx, base, 0); err != nil {
+		t.Fatalf("DiffSinceBaseline signature check failed: %v", err)
+	}
+	sealed, err := cli.Seal(ctx, base)
+	if err != nil || sealed.Signature == "" {
+		t.Fatalf("Seal with signature: %+v, %v", sealed, err)
+	}
+}
+
+// TestLiveHostIdleSweep verifies the server-side idle sweeper reaps an
+// unused real croft session without further client RPCs. Run with
+// YATE_LIVE_SWEEP=1 against a `yate serve` started with --idle-timeout ~20s.
+func TestLiveHostIdleSweep(t *testing.T) {
+	if os.Getenv("YATE_LIVE_SWEEP") != "1" {
+		t.Skip("YATE_LIVE_SWEEP not set")
+	}
+	endpoint := os.Getenv("YATE_ENDPOINT")
+	digest := os.Getenv("YATE_IMAGE_DIGEST")
+	cli, err := client.Dial(t.Context(), endpoint, client.WithInsecure())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cli.Close()
+	g := grant.Grant{
+		Version:     grant.Version,
+		Root:        "/workspace",
+		Egress:      grant.EgressDenyAll,
+		ImageDigest: digest,
+		TTLNanos:    int64(10 * time.Minute),
+	}
+	if err := cli.Open(t.Context(), g); err != nil {
+		t.Fatal(err)
+	}
+	if err := cli.Create(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	// Idle past the server's idle timeout + sweep tick; do not issue any RPCs
+	// on this client while sleeping (unauthenticated traffic must not refresh
+	// liveness either).
+	time.Sleep(50 * time.Second)
+	if _, err := cli.Capabilities(t.Context()); err == nil {
+		t.Fatal("idle session survived sweeper — expected token to be revoked")
+	}
 }

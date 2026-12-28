@@ -76,7 +76,9 @@ decides which `Workspace` operations may reach a croft. See
 
 ## Status
 
-**Phases 0, 1, and 2 implemented.**
+**Phases 0, 1, 2, 3 (yaah side, merged in yaah PR #1145), and Phase 5
+yate-local hardening implemented.** Phase 4 (retained `WorldLane` proposal
+worlds) is blocked on yaah's lane-neutral proposals RFC.
 
 - **Phase 0:** `grant` schema/hashing and the frozen `proto` gRPC contract with
   its method allowlist (`Rotate` added in Phase 2 as an additive RPC).
@@ -106,6 +108,24 @@ decides which `Workspace` operations may reach a croft. See
     VM-local FIFO helpers that never live under host-mounted directories
     (`/Users`, `/mnt`, ...), and an append-only JSONL effect log recording grant,
     image, command and state digests without logging capability tokens.
+
+- **Phase 5 hardening:**
+  - **Lifecycle limits:** background idle/TTL session sweeper, server-side
+    `--max-session-ttl` and `--max-sessions` caps, and `yate doctor --deep`
+    open/destroy/revoke probes (`StartSweeper`, `Sweep`).
+  - **Certificate pinning:** client server-leaf pin (`WithMTLSPinning` /
+    `WithServerTLSPinning` / `doctor --pin-server-sha256`) and server client-cert
+    pin allowlist (`--pin-client-sha256`), both on top of CA chain checks.
+  - **Signed sealed artifacts:** `Seal` and `DiffSinceBaseline` sign a canonical
+    delta digest with a per-session 256-bit MAC key delivered at `Open`;
+    `client` verifies digest and HMAC before returning deltas and refuses
+    servers that omit a MAC key. Token rotation preserves the session MAC key.
+  - **Reproducible audit export:** `yate audit-export` emits canonical,
+    sorted, hash-chained JSONL and `--verify` checks every chain link.
+  - **Portability:** `.github/workflows/ci.yml` tests Linux, macOS and Windows
+    (including Windows client cross-builds). yaah's Windows CI job has also run
+    yate-backed session and `apply_out` tests on a real Windows runner. See
+    [docs/deployment.md](docs/deployment.md) for topologies and pinning.
 
 `Exec` output is still delivered in one batch from croft's buffered `Exec`
 (primitive live FIFO output streaming is future work); the gRPC protocol is
