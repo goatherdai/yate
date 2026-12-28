@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
 	"github.com/goatherdai/yate/server"
@@ -17,10 +15,7 @@ import (
 	"google.golang.org/grpc/credentials"
 )
 
-func runServePlatform(o serveOptions) error {
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
-
+func runServePlatform(ctx context.Context, o serveOptions) error {
 	var lis net.Listener
 	var err error
 	transport := "plaintext-loopback"

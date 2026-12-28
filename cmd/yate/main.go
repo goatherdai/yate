@@ -134,7 +134,9 @@ func runServe(args []string) error {
 	if err := o.validateTransport(); err != nil {
 		return err
 	}
-	return runServePlatform(o)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	return runServePlatform(ctx, o)
 }
 
 func runDoctor(args []string) error {

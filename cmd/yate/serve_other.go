@@ -2,6 +2,8 @@
 
 package main
 
-func runServePlatform(o serveOptions) error {
+import "context"
+
+func runServePlatform(ctx context.Context, o serveOptions) error {
 	return errServeLinuxOnly
 }
