@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -324,13 +325,16 @@ func TestAuditLoggerRecordsEffectsAndOmitsTokens(t *testing.T) {
 		t.Fatalf("audit file did not append: %q", string(b))
 	}
 	info, _ := os.Stat(logPath)
-	if info.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("audit file mode = %v, want 0600", info.Mode().Perm())
 	}
 }
 
 func TestVMFIFOLifecycleAndHostInvisibility(t *testing.T) {
-	v, err := server.NewVMFIFO("/tmp", "test.fifo")
+	if runtime.GOOS == "windows" {
+		t.Skip("VM-local named-pipe FIFOs are a Unix server feature")
+	}
+	v, err := server.NewVMFIFO("", "test.fifo")
 	if err != nil {
 		t.Fatal(err)
 	}

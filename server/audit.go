@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -70,7 +71,10 @@ func NewFileAuditLogger(path string) (*FileAuditLogger, error) {
 		return nil, fmt.Errorf("open audit log: %w", err)
 	}
 	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
+	// POSIX permission bits are meaningful on Unix; on Windows ACLs govern
+	// privacy and os.Stat always reports 0666 for a writable regular file.
+	insecureMode := runtime.GOOS != "windows" && (err == nil && info.Mode().Perm()&0o077 != 0)
+	if err != nil || !info.Mode().IsRegular() || insecureMode {
 		_ = f.Close()
 		return nil, fmt.Errorf("audit log %q must be a private regular file (0600), mode %v", path, info.Mode())
 	}
