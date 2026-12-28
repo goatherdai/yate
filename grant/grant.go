@@ -100,10 +100,9 @@ func (g Grant) Validate() error {
 		if !pathAbs(r) || r != cleanPath(r) {
 			return invalid("writable_roots", fmt.Sprintf("%q is not a clean, absolute POSIX path", r))
 		}
-		if r == g.Root {
-			return invalid("writable_roots", fmt.Sprintf("%q names the whole workspace; leave writable_roots empty for no writes or grant subtrees", r))
-		}
-		if !under(g.Root, r) {
+		// A writable root equal to Root is whole-workspace write (used by the
+		// session lane); croft supports clean == workdir for shaped mounts.
+		if r != g.Root && !under(g.Root, r) {
 			return invalid("writable_roots", fmt.Sprintf("%q is outside root %q", r, g.Root))
 		}
 		if seen[r] {

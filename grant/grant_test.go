@@ -39,7 +39,7 @@ func TestValidate(t *testing.T) {
 		{"wrong version", func(g *Grant) { g.Version = 2 }, "version"},
 		{"relative root", func(g *Grant) { g.Root = "workspace" }, "root"},
 		{"unclean root", func(g *Grant) { g.Root = "/workspace/../etc" }, "root"},
-		{"root inside writable", func(g *Grant) { g.WritableRoots = append(g.WritableRoots, "/workspace") }, "writable_roots"},
+		{"whole root writable allowed", func(g *Grant) { g.WritableRoots = []string{"/workspace"} }, ""},
 		{"writable outside root", func(g *Grant) { g.WritableRoots = []string{"/etc"} }, "writable_roots"},
 		{"relative writable", func(g *Grant) { g.WritableRoots = []string{"src"} }, "writable_roots"},
 		{"duplicate writable", func(g *Grant) { g.WritableRoots = []string{"/workspace/src", "/workspace/src"} }, "writable_roots"},
