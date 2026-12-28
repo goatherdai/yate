@@ -228,11 +228,17 @@ func (g *ContainerGuard) WriteFile(p string, data []byte, perm fs.FileMode) erro
 	if err != nil {
 		return err
 	}
+	if dir := path.Dir(rel); dir != "." && dir != "/" {
+		if err := g.mkdirParentsRel(dir); err != nil {
+			return err
+		}
+	}
 	parentFD, base, err := g.openParentAt(dirfd, rel)
 	if err != nil {
 		return err
 	}
 	defer unix.Close(parentFD)
+	_ = perm
 	if perm == 0 {
 		perm = 0o644
 	}
