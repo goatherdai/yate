@@ -4,13 +4,13 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"net"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/goatherdai/yate/server"
 	"google.golang.org/grpc"
@@ -63,6 +63,10 @@ func serveOn(ctx context.Context, lis net.Listener, o serveOptions, transport st
 	}
 
 	svc := server.NewService(drv)
+	svc.SetIdleTimeout(o.idleTimeout)
+	svc.SetMaxSessionTTL(o.maxSessionTTL)
+	svc.SetMaxSessions(o.maxSessions)
+	svc.StartSweeper(ctx, time.Minute)
 	if o.auditLog != "" {
 		al, err := server.NewFileAuditLogger(o.auditLog)
 		if err != nil {
@@ -80,9 +84,7 @@ func serveOn(ctx context.Context, lis net.Listener, o serveOptions, transport st
 			_ = lis.Close()
 			return err
 		}
-		tlsConfig := &tls.Config{
-			Certificates: tcfg.Certificates, ClientAuth: tcfg.ClientAuth, ClientCAs: tcfg.ClientCAs, MinVersion: tcfg.MinVersion,
-		}
+		tlsConfig := server.PinClientCerts(tcfg, o.pinClientSHA256)
 		grpcOpts = append(grpcOpts, grpc.Creds(credentials.NewTLS(tlsConfig)))
 		transport = "mtls"
 	}
@@ -91,10 +93,13 @@ func serveOn(ctx context.Context, lis net.Listener, o serveOptions, transport st
 	defer gs.Stop()
 
 	startup, _ := json.Marshal(map[string]any{
-		"address":   lis.Addr().String(),
-		"driver":    o.driverKind,
-		"image":     o.image,
-		"transport": transport,
+		"address":          lis.Addr().String(),
+		"driver":           o.driverKind,
+		"image":            o.image,
+		"transport":        transport,
+		"max_sessions":     o.maxSessions,
+		"idle_timeout_sec": int64(o.idleTimeout / time.Second),
+		"pinned_clients":   len(o.pinClientSHA256),
 	})
 	fmt.Fprintln(os.Stderr, string(startup))
 

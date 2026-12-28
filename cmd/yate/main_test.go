@@ -4,6 +4,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -62,5 +63,36 @@ func TestRunDoctor(t *testing.T) {
 	}
 	if !strings.Contains(string(out), `"ok": true`) || !strings.Contains(string(out), `"ContainContained"`) {
 		t.Fatalf("unexpected doctor report: %s", out)
+	}
+}
+
+func TestRunDoctorDeepAndAuditExportCLI(t *testing.T) {
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest := "sha256:" + strings.Repeat("ab", 32)
+	gs := server.NewGRPCServer(server.NewService(server.NewFakeDriver(digest)))
+	go func() { _ = gs.Serve(lis) }()
+	defer gs.Stop()
+
+	if err := runDoctor([]string{"--address", lis.Addr().String(), "--image-digest", digest, "--deep"}); err != nil {
+		t.Fatalf("doctor --deep failed: %v", err)
+	}
+
+	dir := t.TempDir()
+	rawLog := filepath.Join(dir, "audit.jsonl")
+	outLog := filepath.Join(dir, "export.jsonl")
+	raw := `{"time":"2026-01-01T00:00:02Z","method":"Exec","outcome":"ok","grant_hash":"sha256:aa"}
+{"time":"2026-01-01T00:00:01Z","method":"Open","outcome":"ok","grant_hash":"sha256:bb"}
+`
+	if err := os.WriteFile(rawLog, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := runAuditExport([]string{"--log", rawLog, "--out", outLog}); err != nil {
+		t.Fatalf("audit-export failed: %v", err)
+	}
+	if err := runAuditExport([]string{"--verify", outLog}); err != nil {
+		t.Fatalf("audit-export --verify failed: %v", err)
 	}
 }
