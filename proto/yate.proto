@@ -1,0 +1,377 @@
+syntax = "proto3";
+
+package yate.v1;
+
+option go_package = "github.com/goatherdai/yate/proto;yateproto";
+
+// Yate is the closed Workspace + lifecycle contract exposed by a Linux-side
+// service to a host agent. No method accepts an OCI spec, image reference,
+// containerd namespace, mount option, or FIFO path.
+service Yate {
+  // Session
+  rpc Version(VersionRequest) returns (VersionResponse);
+  rpc Open(OpenRequest) returns (OpenResponse);
+  rpc Probe(ProbeRequest) returns (ProbeResponse);
+  rpc Create(CreateRequest) returns (CreateResponse);
+  rpc Rotate(RotateRequest) returns (RotateResponse);
+  rpc Destroy(DestroyRequest) returns (DestroyResponse);
+
+  // Files (all paths are POSIX and absolute inside the workspace root)
+  rpc ReadFile(ReadFileRequest) returns (ReadFileResponse);
+  rpc WriteFile(WriteFileRequest) returns (WriteFileResponse);
+  rpc Append(AppendRequest) returns (AppendResponse);
+  rpc ReadRange(ReadRangeRequest) returns (ReadRangeResponse);
+  rpc Stat(StatRequest) returns (StatResponse);
+  rpc Lstat(StatRequest) returns (StatResponse);
+  rpc ReadDir(ReadDirRequest) returns (ReadDirResponse);
+  rpc Remove(RemoveRequest) returns (RemoveResponse);
+  rpc RemoveAll(RemoveAllRequest) returns (RemoveAllResponse);
+  rpc MkdirAll(MkdirAllRequest) returns (MkdirAllResponse);
+  rpc Move(MoveRequest) returns (MoveResponse);
+  rpc Copy(CopyRequest) returns (CopyResponse);
+
+  // Process
+  rpc Exec(stream ExecClientFrame) returns (stream ExecServerFrame);
+
+  // Lifecycle and settlement
+  rpc Bootstrap(stream BootstrapChunk) returns (BootstrapResponse);
+  rpc Capture(CaptureRequest) returns (CaptureResponse);
+  rpc DiffSinceBaseline(DiffRequest) returns (DiffResponse);
+  rpc ApplyOut(ApplyOutRequest) returns (ApplyOutResponse);
+  rpc Seal(SealRequest) returns (SealResponse);
+
+  // Retained-world primitives (RFC §4.3 / §11.1)
+  rpc Pause(WorldRequest) returns (WorldResponse);
+  rpc Resume(WorldRequest) returns (WorldResponse);
+  rpc Checkpoint(WorldRequest) returns (WorldResponse);
+  rpc Reclaim(WorldRequest) returns (WorldResponse);
+  rpc Capabilities(CapabilitiesRequest) returns (CapabilitiesResponse);
+}
+
+// Auth accompanies every session-scoped RPC. The server binds token to
+// (session_id, grant_hash) and rejects any request whose grant_hash differs.
+message Auth {
+  string session_id = 1;
+  string token = 2;
+  string grant_hash = 3;
+}
+
+message Limits {
+  int64 cpu_quota_nanos = 1;
+  int64 memory_bytes = 2;
+  int64 pids = 3;
+  int64 max_output_bytes = 4;
+  int64 max_file_bytes = 5;
+  int64 max_exec_seconds = 6;
+}
+
+message Grant {
+  int32 version = 1;
+  string root = 2;
+  repeated string writable_roots = 3;
+  repeated string deny_patterns = 4;
+  string egress = 5;
+  repeated string egress_hosts = 6;
+  Limits limits = 7;
+  string image_digest = 8;
+  int64 ttl_nanos = 9;
+}
+
+message WorldHandle {
+  string id = 1;
+  string state = 2; // active | paused | snapshotted | reclaimed
+  string state_digest = 3;
+  int64 expires_at_unix = 4;
+}
+
+message VersionRequest {}
+
+message VersionResponse {
+  string protocol_version = 1;
+  string service_version = 2;
+  repeated string methods = 3;
+}
+
+message OpenRequest {
+  Grant grant = 1;
+  string client_id = 2;
+}
+
+message OpenResponse {
+  string session_id = 1;
+  string capability_token = 2;
+  string grant_hash = 3;
+  string protocol_version = 4;
+  string image_digest = 5;
+  int64 expires_at_unix = 6;
+  WorldHandle world = 7;
+}
+
+message ProbeRequest {
+  string image_digest = 1;
+}
+
+message ProbeResponse {
+  string service_version = 1;
+  string protocol_version = 2;
+  string image_digest = 3;
+  string daemon_version = 4;
+  string enforcement_evidence = 5; // always "ContainContained"
+  repeated string capabilities = 6;
+}
+
+message CreateRequest {
+  Auth auth = 1;
+}
+
+message CreateResponse {
+  string workdir = 1;
+  WorldHandle world = 2;
+}
+
+message DestroyRequest {
+  Auth auth = 1;
+}
+
+message DestroyResponse {}
+
+message RotateRequest {
+  Auth auth = 1;
+}
+
+message RotateResponse {
+  string capability_token = 1;
+  int64 expires_at_unix = 2;
+}
+
+message FileInfo {
+  string name = 1;
+  int64 size = 2;
+  uint32 mode = 3;
+  int64 mod_time_nanos = 4;
+  bool is_dir = 5;
+}
+
+message ReadFileRequest {
+  Auth auth = 1;
+  string path = 2;
+}
+
+message ReadFileResponse {
+  bytes data = 1;
+}
+
+message WriteFileRequest {
+  Auth auth = 1;
+  string path = 2;
+  bytes data = 3;
+  uint32 perm = 4;
+}
+
+message WriteFileResponse {}
+
+message AppendRequest {
+  Auth auth = 1;
+  string path = 2;
+  bytes data = 3;
+  uint32 perm = 4;
+}
+
+message AppendResponse {}
+
+message ReadRangeRequest {
+  Auth auth = 1;
+  string path = 2;
+  int64 offset = 3;
+  int64 length = 4;
+}
+
+message ReadRangeResponse {
+  bytes data = 1;
+}
+
+message StatRequest {
+  Auth auth = 1;
+  string path = 2;
+}
+
+message StatResponse {
+  FileInfo info = 1;
+}
+
+message ReadDirRequest {
+  Auth auth = 1;
+  string path = 2;
+}
+
+message ReadDirResponse {
+  repeated FileInfo entries = 1;
+}
+
+message RemoveRequest {
+  Auth auth = 1;
+  string path = 2;
+}
+
+message RemoveResponse {}
+
+message RemoveAllRequest {
+  Auth auth = 1;
+  string path = 2;
+}
+
+message RemoveAllResponse {}
+
+message MkdirAllRequest {
+  Auth auth = 1;
+  string path = 2;
+  uint32 perm = 3;
+}
+
+message MkdirAllResponse {}
+
+message MoveRequest {
+  Auth auth = 1;
+  string src = 2;
+  string dst = 3;
+}
+
+message MoveResponse {}
+
+message CopyRequest {
+  Auth auth = 1;
+  string src = 2;
+  string dst = 3;
+}
+
+message CopyResponse {}
+
+message ExecSpec {
+  string command = 1;
+  repeated string args = 2;
+  string cwd = 3;
+  bool separate_streams = 4;
+  int64 timeout_nanos = 5;
+}
+
+message ExecClientFrame {
+  oneof frame {
+    Auth auth = 1;    // must be the first frame
+    ExecSpec start = 2;
+    bytes stdin = 3;
+  }
+}
+
+message ExecServerFrame {
+  oneof frame {
+    bytes stdout = 1;
+    bytes stderr = 2;
+    int32 exit_code = 3; // terminal frame
+    string error = 4;    // terminal frame on handler error
+  }
+}
+
+message BootstrapChunk {
+  oneof frame {
+    Auth auth = 1; // must be the first frame
+    bytes data = 2;
+  }
+}
+
+message BootstrapResponse {
+  int64 bytes_received = 1;
+  string state_digest = 2;
+}
+
+message StateToken {
+  string id = 1;
+  string digest = 2;
+  string base_digest = 3;
+  int64 created_at_unix = 4;
+}
+
+message DeltaEntry {
+  enum Op {
+    OP_UNSPECIFIED = 0;
+    OP_WRITE = 1;
+    OP_DELETE = 2;
+  }
+  Op op = 1;
+  string path = 2; // workspace-absolute
+  bytes data = 3;
+  uint32 mode = 4;
+}
+
+// SealedDelta carries base + post image digests so a future retained WorldLane
+// can compute a three-way merge without yate implementing VCS semantics.
+message SealedDelta {
+  StateToken base = 1;
+  StateToken post = 2;
+  string digest = 3;
+  string signature = 4;
+  repeated DeltaEntry entries = 5;
+  string base_image_digest = 6;
+  string post_image_digest = 7;
+}
+
+message CaptureRequest {
+  Auth auth = 1;
+}
+
+message CaptureResponse {
+  StateToken state = 1;
+}
+
+message DiffRequest {
+  Auth auth = 1;
+  StateToken state = 2;
+  int32 max_lines = 3;
+}
+
+message DiffResponse {
+  string diff = 1;
+  repeated string files = 2;
+  SealedDelta delta = 3;
+}
+
+message ApplyOutRequest {
+  Auth auth = 1;
+  SealedDelta delta = 2;
+  bool dry_run = 3;
+  repeated string paths = 4;
+}
+
+message ApplyOutResponse {
+  repeated string allowed = 1;
+  repeated string denied = 2;
+}
+
+message SealRequest {
+  Auth auth = 1;
+  StateToken state = 2;
+}
+
+message SealResponse {
+  SealedDelta delta = 1;
+}
+
+message WorldRequest {
+  Auth auth = 1;
+  string world_id = 2;
+}
+
+message WorldResponse {
+  WorldHandle world = 1;
+}
+
+message CapabilitiesRequest {
+  Auth auth = 1;
+}
+
+message CapabilitiesResponse {
+  string enforcement_evidence = 1; // always "ContainContained"
+  string world_state = 2;          // active | paused | snapshotted | reclaimed
+  repeated string capabilities = 3;
+  string service_version = 4;
+  string protocol_version = 5;
+}
