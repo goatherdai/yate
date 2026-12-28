@@ -29,13 +29,15 @@ const (
 type Service struct {
 	yateproto.UnimplementedYateServer
 
-	driver      Driver
-	mu          sync.Mutex
-	sessions    map[string]*activeSession
-	now         func() time.Time
-	maxSessions int
-	execs       *activeExecRegistry
-	audit       AuditLogger
+	driver        Driver
+	mu            sync.Mutex
+	sessions      map[string]*activeSession
+	now           func() time.Time
+	maxSessions   int
+	idleTimeout   time.Duration
+	maxSessionTTL time.Duration
+	execs         *activeExecRegistry
+	audit         AuditLogger
 }
 
 type activeSession struct {
@@ -45,19 +47,23 @@ type activeSession struct {
 	grant      grant.Grant
 	session    Session
 	expiresAt  time.Time
+	lastActive time.Time
 	worldState WorldState
 	peerID     string
 	peerPID    int32
+	macKey     []byte
 }
 
 // NewService wires a Driver into the service with safe defaults.
 func NewService(d Driver) *Service {
 	return &Service{
-		driver:      d,
-		sessions:    map[string]*activeSession{},
-		now:         time.Now,
-		maxSessions: 64,
-		execs:       newActiveExecRegistry(),
+		driver:        d,
+		sessions:      map[string]*activeSession{},
+		now:           time.Now,
+		maxSessions:   64,
+		idleTimeout:   30 * time.Minute,
+		maxSessionTTL: 24 * time.Hour,
+		execs:         newActiveExecRegistry(),
 	}
 }
 
@@ -65,7 +71,27 @@ func NewService(d Driver) *Service {
 func (s *Service) SetClock(now func() time.Time) { s.now = now }
 
 // SetMaxSessions bounds concurrent sessions.
-func (s *Service) SetMaxSessions(n int) { s.maxSessions = n }
+func (s *Service) SetMaxSessions(n int) {
+	s.mu.Lock()
+	s.maxSessions = n
+	s.mu.Unlock()
+}
+
+// SetIdleTimeout sets the idle timeout after which an unused session is
+// reaped and its container destroyed. Zero disables idle reaping.
+func (s *Service) SetIdleTimeout(d time.Duration) {
+	s.mu.Lock()
+	s.idleTimeout = d
+	s.mu.Unlock()
+}
+
+// SetMaxSessionTTL sets the server-side maximum grant TTL ceiling. Sessions
+// requesting a longer TTL are refused at Open.
+func (s *Service) SetMaxSessionTTL(d time.Duration) {
+	s.mu.Lock()
+	s.maxSessionTTL = d
+	s.mu.Unlock()
+}
 
 // SetAuditLogger attaches an effect logger. Nil disables audit logging.
 func (s *Service) SetAuditLogger(l AuditLogger) { s.audit = l }
@@ -126,6 +152,9 @@ func (s *Service) Open(ctx context.Context, req *yateproto.OpenRequest) (*yatepr
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, fmt.Sprintf("invalid grant: %v", err))
 	}
+	if s.maxSessionTTL > 0 && g.TTL() > s.maxSessionTTL {
+		return nil, status.Errorf(codes.InvalidArgument, "grant TTL %s exceeds server maximum %s", g.TTL(), s.maxSessionTTL)
+	}
 	pid, err := peerIdentity(ctx)
 	if err != nil {
 		return nil, err
@@ -138,6 +167,10 @@ func (s *Service) Open(ctx context.Context, req *yateproto.OpenRequest) (*yatepr
 	if err != nil {
 		return nil, status.Error(codes.Internal, "generate capability token")
 	}
+	macKey := make([]byte, 32)
+	if _, err := rand.Read(macKey); err != nil {
+		return nil, status.Error(codes.Internal, "generate session MAC key")
+	}
 
 	s.mu.Lock()
 	if len(s.sessions) >= s.maxSessions {
@@ -146,7 +179,7 @@ func (s *Service) Open(ctx context.Context, req *yateproto.OpenRequest) (*yatepr
 	}
 	s.mu.Unlock()
 
-	session, err := s.driver.Open(ctx, sessionID, g)
+	session, err := s.driver.Open(ctx, sessionID, g, macKey)
 	if err != nil {
 		return nil, toStatus(err, codes.FailedPrecondition)
 	}
@@ -158,9 +191,11 @@ func (s *Service) Open(ctx context.Context, req *yateproto.OpenRequest) (*yatepr
 		grant:      g,
 		session:    session,
 		expiresAt:  expiresAt,
+		lastActive: s.now(),
 		worldState: WorldActive,
 		peerID:     pid,
 		peerPID:    peerPID(ctx),
+		macKey:     macKey,
 	}
 	s.mu.Lock()
 	s.sessions[sessionID] = entry
@@ -175,6 +210,7 @@ func (s *Service) Open(ctx context.Context, req *yateproto.OpenRequest) (*yatepr
 		ProtocolVersion: yateproto.ProtocolVersion,
 		ImageDigest:     g.ImageDigest,
 		ExpiresAtUnix:   expiresAt.Unix(),
+		SessionMacKey:   append([]byte(nil), macKey...),
 		World: worldInfoToProto(WorldInfo{
 			ID:        sessionID,
 			State:     WorldActive,
@@ -191,36 +227,47 @@ func (s *Service) authenticate(ctx context.Context, a *yateproto.Auth) (*activeS
 	if err != nil {
 		return nil, err
 	}
+	now := s.now()
+
 	s.mu.Lock()
 	entry, ok := s.sessions[a.SessionId]
-	if ok && !s.now().Before(entry.expiresAt) {
-		delete(s.sessions, a.SessionId)
+	if ok {
+		expired := !now.Before(entry.expiresAt) ||
+			(s.idleTimeout > 0 && now.Sub(entry.lastActive) >= s.idleTimeout)
+		if expired {
+			delete(s.sessions, a.SessionId)
+			s.mu.Unlock()
+			s.revoke(a.SessionId)
+			go destroyDetached(entry.session)
+			return nil, status.Error(codes.Unauthenticated, "session expired or idle too long")
+		}
+		if !constantTimeEqual(entry.token, a.Token) {
+			s.mu.Unlock()
+			return nil, status.Error(codes.Unauthenticated, "invalid capability token")
+		}
+		if !constantTimeEqual(entry.grantHash, a.GrantHash) {
+			s.mu.Unlock()
+			s.auditEvent(ctx, "Auth", entry, "", "", -1, "denied", "grant hash mismatch")
+			return nil, status.Error(codes.PermissionDenied, "grant hash mismatch")
+		}
+		if !constantTimeEqual(entry.peerID, pid) {
+			s.mu.Unlock()
+			s.auditEvent(ctx, "Auth", entry, "", "", -1, "denied", "peer identity mismatch")
+			return nil, status.Error(codes.Unauthenticated, "token not valid for this peer identity")
+		}
+		// Only authenticated RPCs extend idle liveness.
+		entry.lastActive = now
 		s.mu.Unlock()
-		s.execs.cancelSession(a.SessionId)
-		go func(sess Session) {
-			c, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
-			_ = sess.Destroy(c)
-		}(entry.session)
-		return nil, status.Error(codes.Unauthenticated, "session expired")
+		return entry, nil
 	}
 	s.mu.Unlock()
+	return nil, status.Error(codes.Unauthenticated, "unknown or revoked session")
+}
 
-	if !ok {
-		return nil, status.Error(codes.Unauthenticated, "unknown or revoked session")
-	}
-	if !constantTimeEqual(entry.token, a.Token) {
-		return nil, status.Error(codes.Unauthenticated, "invalid capability token")
-	}
-	if !constantTimeEqual(entry.grantHash, a.GrantHash) {
-		s.auditEvent(ctx, "Auth", entry, "", "", -1, "denied", "grant hash mismatch")
-		return nil, status.Error(codes.PermissionDenied, "grant hash mismatch")
-	}
-	if !constantTimeEqual(entry.peerID, pid) {
-		s.auditEvent(ctx, "Auth", entry, "", "", -1, "denied", "peer identity mismatch")
-		return nil, status.Error(codes.Unauthenticated, "token not valid for this peer identity")
-	}
-	return entry, nil
+func destroyDetached(sess Session) {
+	c, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_ = sess.Destroy(c)
 }
 
 func (s *Service) revoke(sessionID string) {
@@ -580,10 +627,14 @@ func (s *Service) DiffSinceBaseline(ctx context.Context, req *yateproto.DiffRequ
 	if err != nil {
 		return nil, toStatus(err, codes.Internal)
 	}
+	pd := deltaToProto(res.Delta)
+	if err := yateproto.SealDelta(e.macKey, pd); err != nil {
+		return nil, status.Error(codes.Internal, "sign sealed delta")
+	}
 	return &yateproto.DiffResponse{
 		Diff:  res.Diff,
 		Files: res.Files,
-		Delta: deltaToProto(res.Delta),
+		Delta: pd,
 	}, nil
 }
 
@@ -610,8 +661,12 @@ func (s *Service) Seal(ctx context.Context, req *yateproto.SealRequest) (*yatepr
 	if err != nil {
 		return nil, toStatus(err, codes.Internal)
 	}
-	s.auditEvent(ctx, "Seal", e, "", delta.Digest, -1, "ok", "")
-	return &yateproto.SealResponse{Delta: deltaToProto(delta)}, nil
+	pd := deltaToProto(delta)
+	if err := yateproto.SealDelta(e.macKey, pd); err != nil {
+		return nil, status.Error(codes.Internal, "sign sealed delta")
+	}
+	s.auditEvent(ctx, "Seal", e, "", pd.Digest, -1, "ok", "")
+	return &yateproto.SealResponse{Delta: pd}, nil
 }
 
 func deltaFromProto(p *yateproto.SealedDelta) SealedDelta {

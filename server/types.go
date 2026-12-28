@@ -177,7 +177,7 @@ type Session interface {
 // Driver provisions sessions from validated grants and owns the substrate.
 type Driver interface {
 	Probe(ctx context.Context, imageDigest string) (ProbeInfo, error)
-	Open(ctx context.Context, sessionID string, g grant.Grant) (Session, error)
+	Open(ctx context.Context, sessionID string, g grant.Grant, macKey []byte) (Session, error)
 	Capabilities(ctx context.Context) (CapabilitiesInfo, error)
 }
 

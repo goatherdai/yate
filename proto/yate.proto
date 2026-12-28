@@ -105,6 +105,11 @@ message OpenResponse {
   string image_digest = 5;
   int64 expires_at_unix = 6;
   WorldHandle world = 7;
+  // session_mac_key is a 256-bit per-session HMAC key delivered over the
+  // authenticated channel. SealedDelta signatures use it so the host client
+  // can verify delta integrity before apply_out (token rotation does not
+  // change the session MAC key). Never logged.
+  bytes session_mac_key = 8;
 }
 
 message ProbeRequest {

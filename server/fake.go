@@ -78,7 +78,7 @@ func (d *FakeDriver) Capabilities(ctx context.Context) (CapabilitiesInfo, error)
 	}, nil
 }
 
-func (d *FakeDriver) Open(ctx context.Context, sessionID string, g grant.Grant) (Session, error) {
+func (d *FakeDriver) Open(ctx context.Context, sessionID string, g grant.Grant, macKey []byte) (Session, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if _, exists := d.sessions[sessionID]; exists {
@@ -737,7 +737,6 @@ func (s *fakeSession) deltaLocked(base StateToken, post StateToken) (SealedDelta
 		h.Write([]byte{0})
 	}
 	delta.Digest = "sha256:" + hex.EncodeToString(h.Sum(nil))
-	delta.Signature = "fake:" + delta.Digest
 	return delta, files, diff.String()
 }
 

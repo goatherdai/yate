@@ -6,7 +6,6 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
-	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -129,7 +128,7 @@ func (d *CroftDriver) Capabilities(ctx context.Context) (CapabilitiesInfo, error
 	}, nil
 }
 
-func (d *CroftDriver) Open(ctx context.Context, sessionID string, g grant.Grant) (Session, error) {
+func (d *CroftDriver) Open(ctx context.Context, sessionID string, g grant.Grant, macKey []byte) (Session, error) {
 	if err := g.Validate(); err != nil {
 		return nil, err
 	}
@@ -168,10 +167,6 @@ func (d *CroftDriver) Open(ctx context.Context, sessionID string, g grant.Grant)
 		_ = os.RemoveAll(stagingDir)
 		return nil, fmt.Errorf("open croft sandbox: %w", err)
 	}
-	keySum := sha256.Sum256([]byte(sessionID + time.Now().String()))
-	key := make([]byte, len(keySum))
-	copy(key, keySum[:])
-
 	return &croftSession{
 		driver:     d,
 		id:         sessionID,
@@ -182,7 +177,6 @@ func (d *CroftDriver) Open(ctx context.Context, sessionID string, g grant.Grant)
 		states:     map[string]capturedState{},
 		fifoDir:    fifoDir,
 		stagingDir: stagingDir,
-		hmacKey:    key,
 		expiresAt:  time.Now().Add(g.TTL()),
 		state:      WorldActive,
 	}, nil
@@ -205,7 +199,6 @@ type croftSession struct {
 	baseline   string
 	fifoDir    string
 	stagingDir string
-	hmacKey    []byte
 	expiresAt  time.Time
 	state      WorldState
 	created    bool
@@ -783,9 +776,6 @@ func (s *croftSession) buildDelta(ctx context.Context, baseWS trace.WorkspaceSta
 		}
 	}
 	delta.Digest = digestDelta(delta)
-	mac := hmac.New(sha256.New, s.hmacKey)
-	mac.Write([]byte(delta.Digest))
-	delta.Signature = hex.EncodeToString(mac.Sum(nil))
 	return delta, nil
 }
 

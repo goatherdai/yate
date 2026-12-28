@@ -16,7 +16,7 @@ import (
 const ProtocolVersion = "yate.v1"
 
 // ServiceVersion is the implementation version reported by Version/Probe.
-const ServiceVersion = "0.2.0"
+const ServiceVersion = "0.3.0"
 
 // EnforcementEvidence is the honest containment claim for every remote world.
 // A yate never claims syscall-deny parity with a host paddock.

@@ -104,6 +104,7 @@ type Client struct {
 	mu        sync.RWMutex
 	grant     grant.Grant
 	auth      *yateproto.Auth
+	macKey    []byte
 	workdir   string
 	opened    bool
 	destroyed bool
@@ -160,9 +161,14 @@ func (c *Client) Open(ctx context.Context, g grant.Grant) error {
 		_ = c.rpcDestroy(ctx, &yateproto.Auth{SessionId: resp.SessionId, Token: resp.CapabilityToken, GrantHash: resp.GrantHash})
 		return fmt.Errorf("protocol mismatch: server %q, client %q", resp.ProtocolVersion, yateproto.ProtocolVersion)
 	}
+	if len(resp.SessionMacKey) < 32 {
+		_ = c.rpcDestroy(ctx, &yateproto.Auth{SessionId: resp.SessionId, Token: resp.CapabilityToken, GrantHash: resp.GrantHash})
+		return fmt.Errorf("yate server did not provide a session MAC key for signed sealed artifacts")
+	}
 	c.mu.Lock()
 	c.grant = g
 	c.auth = &yateproto.Auth{SessionId: resp.SessionId, Token: resp.CapabilityToken, GrantHash: resp.GrantHash}
+	c.macKey = append([]byte(nil), resp.SessionMacKey...)
 	c.workdir = g.Root
 	c.opened = true
 	c.destroyed = false
@@ -585,6 +591,9 @@ func (c *Client) DiffSinceBaseline(ctx context.Context, base *yateproto.StateTok
 	if err != nil {
 		return nil, mapErr(err)
 	}
+	if err := c.VerifySealedDelta(resp.Delta); err != nil {
+		return nil, err
+	}
 	return resp, nil
 }
 
@@ -602,7 +611,8 @@ func (c *Client) ApplyOut(ctx context.Context, delta *yateproto.SealedDelta, dry
 	return resp, nil
 }
 
-// Seal produces a digest-bound sealed delta for a captured state.
+// Seal produces a digest-bound sealed delta for a captured state and verifies
+// its signature with the session MAC key before returning it to the caller.
 func (c *Client) Seal(ctx context.Context, state *yateproto.StateToken) (*yateproto.SealedDelta, error) {
 	a, err := c.currentAuth()
 	if err != nil {
@@ -612,7 +622,23 @@ func (c *Client) Seal(ctx context.Context, state *yateproto.StateToken) (*yatepr
 	if err != nil {
 		return nil, mapErr(err)
 	}
+	if err := c.VerifySealedDelta(resp.Delta); err != nil {
+		return nil, err
+	}
 	return resp.Delta, nil
+}
+
+// VerifySealedDelta verifies a sealed delta's content digest and HMAC
+// signature against this session's MAC key. The host apply_out accept seam
+// can call this on artifacts received out-of-band as well.
+func (c *Client) VerifySealedDelta(delta *yateproto.SealedDelta) error {
+	c.mu.RLock()
+	key := append([]byte(nil), c.macKey...)
+	c.mu.RUnlock()
+	if err := yateproto.VerifySealedDelta(key, delta); err != nil {
+		return fmt.Errorf("refusing unverified sealed delta: %w", err)
+	}
+	return nil
 }
 
 // Pause pauses the retained remote world.

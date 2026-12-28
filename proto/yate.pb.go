@@ -549,8 +549,13 @@ type OpenResponse struct {
 	ImageDigest     string                 `protobuf:"bytes,5,opt,name=image_digest,json=imageDigest,proto3" json:"image_digest,omitempty"`
 	ExpiresAtUnix   int64                  `protobuf:"varint,6,opt,name=expires_at_unix,json=expiresAtUnix,proto3" json:"expires_at_unix,omitempty"`
 	World           *WorldHandle           `protobuf:"bytes,7,opt,name=world,proto3" json:"world,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// session_mac_key is a 256-bit per-session HMAC key delivered over the
+	// authenticated channel. SealedDelta signatures use it so the host client
+	// can verify delta integrity before apply_out (token rotation does not
+	// change the session MAC key). Never logged.
+	SessionMacKey []byte `protobuf:"bytes,8,opt,name=session_mac_key,json=sessionMacKey,proto3" json:"session_mac_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OpenResponse) Reset() {
@@ -628,6 +633,13 @@ func (x *OpenResponse) GetExpiresAtUnix() int64 {
 func (x *OpenResponse) GetWorld() *WorldHandle {
 	if x != nil {
 		return x.World
+	}
+	return nil
+}
+
+func (x *OpenResponse) GetSessionMacKey() []byte {
+	if x != nil {
+		return x.SessionMacKey
 	}
 	return nil
 }
@@ -3512,7 +3524,7 @@ const file_proto_yate_proto_rawDesc = "" +
 	"\amethods\x18\x03 \x03(\tR\amethods\"P\n" +
 	"\vOpenRequest\x12$\n" +
 	"\x05grant\x18\x01 \x01(\v2\x0e.yate.v1.GrantR\x05grant\x12\x1b\n" +
-	"\tclient_id\x18\x02 \x01(\tR\bclientId\"\x99\x02\n" +
+	"\tclient_id\x18\x02 \x01(\tR\bclientId\"\xc1\x02\n" +
 	"\fOpenResponse\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12)\n" +
@@ -3522,7 +3534,8 @@ const file_proto_yate_proto_rawDesc = "" +
 	"\x10protocol_version\x18\x04 \x01(\tR\x0fprotocolVersion\x12!\n" +
 	"\fimage_digest\x18\x05 \x01(\tR\vimageDigest\x12&\n" +
 	"\x0fexpires_at_unix\x18\x06 \x01(\x03R\rexpiresAtUnix\x12*\n" +
-	"\x05world\x18\a \x01(\v2\x14.yate.v1.WorldHandleR\x05world\"1\n" +
+	"\x05world\x18\a \x01(\v2\x14.yate.v1.WorldHandleR\x05world\x12&\n" +
+	"\x0fsession_mac_key\x18\b \x01(\fR\rsessionMacKey\"1\n" +
 	"\fProbeRequest\x12!\n" +
 	"\fimage_digest\x18\x01 \x01(\tR\vimageDigest\"\x84\x02\n" +
 	"\rProbeResponse\x12'\n" +
