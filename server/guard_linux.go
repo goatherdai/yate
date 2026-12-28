@@ -238,7 +238,6 @@ func (g *ContainerGuard) WriteFile(p string, data []byte, perm fs.FileMode) erro
 		return err
 	}
 	defer unix.Close(parentFD)
-	_ = perm
 	if perm == 0 {
 		perm = 0o644
 	}
